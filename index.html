@@ -160,6 +160,21 @@
             <div class="field"><label for="estado-consulta">Estado del stock</label><select id="estado-consulta"><option value="">Todos los estados</option><option value="disponible">Disponible (más de 10)</option><option value="critico">Stock crítico (1 a 10)</option><option value="agotado">Sin stock (0)</option></select></div>
             <button class="btn btn-primary align-end" type="submit">Buscar</button>
           </form>
+          <article class="content-card chat-panel" aria-labelledby="chat-title">
+            <span class="eyebrow">COMUNICACIÓN · DEMOSTRACIÓN</span><h2 id="chat-title">Conversación con el médico</h2>
+            <p>Los chats aparecen al asignar un tratamiento. Médicos, pacientes y cuidadores pueden consultar sus propias conversaciones. No ingreses información clínica real; no es un canal de urgencias.</p>
+            <div class="field"><label for="chat-busqueda">Buscar por nombre o DNI exacto en tus conversaciones</label>
+              <input id="chat-busqueda" type="search" maxlength="120" autocomplete="off"></div>
+            <button class="btn btn-soft" type="button" id="chat-actualizar">Buscar / actualizar</button>
+            <div class="chat-layout"><div><h3>Conversaciones</h3><div id="chat-contactos" class="chat-contactos"></div></div>
+            <div><h3 id="chat-persona">Selecciona una conversación</h3>
+              <div id="chat-mensajes" role="log" aria-live="polite" class="chat-mensajes"></div>
+              <form id="chat-form" hidden><div class="field"><label for="chat-texto">Mensaje</label>
+              <textarea id="chat-texto" rows="3" maxlength="1000" required></textarea></div>
+              <button type="submit" class="btn btn-primary">Enviar mensaje</button>
+              <button type="button" id="chat-recargar" class="btn btn-soft">Actualizar mensajes</button></form>
+            </div></div><p id="chat-estado" role="status" aria-live="polite"></p>
+          </article>
           <div class="notice observatory-callout">
             <strong>Fuente oficial del MINSA · SISMED</strong>
             <p>Contrasta la información del prototipo con el Observatorio de disponibilidad de medicamentos del Ministerio de Salud. Los datos de MediCuida son simulados y no se conectan automáticamente con SISMED.</p>
@@ -208,9 +223,9 @@
           </section>
           <section class="dashboard-section">
             <div class="dashboard-analytics-grid">
-              <article class="chart-card"><div class="chart-heading"><h2>Visitas por pestaña</h2><p>Entradas registradas por sección y usuarios distintos</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Pestaña</th><th>Visitas</th><th>Usuarios</th></tr></thead><tbody id="tabla-visitas-dashboard"><tr><td colspan="3">Cargando actividad…</td></tr></tbody></table></div></article>
-              <article class="chart-card"><div class="chart-heading"><h2>Actividad de los médicos</h2><p>Registros de medicamentos propios y asignados a pacientes</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Registros</th><th>Asignados</th><th>Pacientes</th><th>Modificaciones</th></tr></thead><tbody id="tabla-medicos-dashboard"><tr><td colspan="5">Cargando actividad…</td></tr></tbody></table></div></article>
-              <article class="chart-card"><div class="chart-heading"><h2>Asignaciones por paciente</h2><p>Cuántos registros realizó cada médico para cada paciente</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Paciente</th><th>DNI (últimos 4)</th><th>Registros</th></tr></thead><tbody id="tabla-asignaciones-dashboard"><tr><td colspan="4">Cargando asignaciones…</td></tr></tbody></table></div></article>
+              <article class="chart-card"><div class="chart-heading"><h2>Visitas por pestaña</h2><p>Entradas registradas por sección y usuarios distintos (actividad registrada, no simulada)</p><div id="demo-resumen" role="status"></div><div id="demo-visitas"></div></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Pestaña</th><th>Visitas</th><th>Usuarios</th></tr></thead><tbody id="tabla-visitas-dashboard"><tr><td colspan="3">Cargando actividad…</td></tr></tbody></table></div></article>
+              <article class="chart-card"><div class="chart-heading"><h2>Actividad de los médicos</h2><p>Incluye registros de cuentas identificadas como Demo.</p><p>Registros de medicamentos propios y asignados a pacientes</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Registros</th><th>Asignados</th><th>Pacientes</th><th>Modificaciones</th></tr></thead><tbody id="tabla-medicos-dashboard"><tr><td colspan="5">Cargando actividad…</td></tr></tbody></table></div></article>
+              <article class="chart-card"><div class="chart-heading"><h2>Asignaciones por paciente</h2><p>Incluye registros de cuentas identificadas como Demo.</p><p>Cuántos registros realizó cada médico para cada paciente</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Paciente</th><th>DNI (últimos 4)</th><th>Registros</th></tr></thead><tbody id="tabla-asignaciones-dashboard"><tr><td colspan="4">Cargando asignaciones…</td></tr></tbody></table></div></article>
             </div>
           </section>
           <div class="notice observatory-callout"><strong>Observatorio oficial de disponibilidad · MINSA / SISMED</strong><p>Consulta la fuente institucional para contrastar la disponibilidad publicada por el sistema de salud.</p><a class="btn btn-soft btn-sm" href="https://appsalud.minsa.gob.pe/portal_sismed/" target="_blank" rel="noopener noreferrer">Abrir Observatorio SISMED ↗</a></div>

@@ -247,11 +247,76 @@
     try { await api('/api/logout', { method: 'POST' }); }
     catch { aviso('No se pudo contactar el servidor; reinicia la página si es necesario.'); }
     inventario = [];
+    limpiarChat();
     actualizarDatosUsuario(null);
     mostrarLogin();
     aviso('Sesión cerrada correctamente.');
   });
 
+  // ------------------------ CHAT DE DEMOSTRACIÓN ------------------------
+  let chatActivo = null;
+  let chatVersion = 0;
+  function limpiarChat() {
+    chatVersion++;
+    chatActivo = null;
+    $('#chat-persona').textContent = 'Selecciona una conversación';
+    $('#chat-mensajes').replaceChildren();
+    $('#chat-contactos').replaceChildren();
+    $('#chat-form').hidden = true;
+    $('#chat-texto').value = '';
+    $('#chat-estado').textContent = '';
+    $('#chat-busqueda').value = '';
+  }
+  async function cargarChats() {
+    const version = chatVersion;
+    const status = $('#chat-estado');
+    try {
+      const q = $('#chat-busqueda').value.trim();
+      const data = await api('/api/chat/buscar?q='+encodeURIComponent(q));
+      if (version !== chatVersion) return;
+      const list = $('#chat-contactos');
+      list.replaceChildren();
+      (data.conversaciones || []).forEach(item => {
+        const button=create('button','btn btn-soft chat-contacto',item.nombre+' · DNI ••••'+item.dni_final);
+        button.type='button';
+        button.addEventListener('click',()=>{chatActivo=item.id;$('#chat-persona').textContent=item.nombre;$('#chat-form').hidden=false;$('#chat-texto').value='';$('#chat-mensajes').replaceChildren();cargarMensajes();});
+        list.append(button);
+      });
+      status.textContent = list.children.length ? '' : 'No hay conversaciones que coincidan. Se habilitan al registrar una receta.';
+    } catch(e) { if(version===chatVersion) status.textContent=e.message; }
+  }
+  async function cargarMensajes() {
+    const id=chatActivo, version=chatVersion;
+    if(!id) return;
+    try {
+      const data=await api('/api/chat/'+id);
+      if(id!==chatActivo || version!==chatVersion) return;
+      const list=$('#chat-mensajes');
+      list.replaceChildren();
+      (data.mensajes || []).forEach(m=>{
+        const item=create('div',m.propio?'chat-burbuja propia':'chat-burbuja');
+        item.append(create('strong','',m.propio?'Tú':'Contacto'),create('p','',m.texto),create('small','',m.fecha+' UTC'));
+        list.append(item);
+      });
+      if(!list.children.length) list.append(create('p','','Aún no hay mensajes.'));
+      list.scrollTop=list.scrollHeight;
+    } catch(e) {if(version===chatVersion) $('#chat-estado').textContent=e.message;}
+  }
+  $('#chat-actualizar').addEventListener('click',cargarChats);
+  $('#chat-busqueda').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();cargarChats();}});
+  $('#chat-recargar').addEventListener('click',cargarMensajes);
+  $('#chat-form').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const id=chatActivo, version=chatVersion;
+    if(!id) return;
+    const button=e.currentTarget.querySelector('[type=submit]');
+    button.disabled=true;
+    try {
+      await api('/api/chat/'+id,{method:'POST',body:JSON.stringify({texto:$('#chat-texto').value})});
+      if(version===chatVersion && id===chatActivo){$('#chat-texto').value='';await cargarMensajes();}
+    } catch(err){if(version===chatVersion) $('#chat-estado').textContent=err.message;}
+    finally{button.disabled=false;}
+  });
   // ------------------------ NAVEGACIÓN ------------------------
   async function registrarVisita(vista) {
     if (!usuarioActual) return;
@@ -293,6 +358,7 @@
     if (nombre === 'inventario' && rolActual === 'medico') mostrarInventario();
     if (nombre === 'tratamientos') mostrarTratamientos();
     if (nombre === 'historial') mostrarHistorial();
+    if (nombre === 'blog') { limpiarChat(); cargarChats(); }
     registrarVisita(nombre);
     anunciarVista(nombre);
     window.scrollTo({top:0, behavior:'instant'});
@@ -472,6 +538,18 @@
       $('#metric-usuarios-medicos').textContent = String(u.medicos || 0);
       $('#metric-usuarios-ingresaron').textContent = String(u.ingresaron || 0);
       $('#metric-ingresos').textContent = String(u.accesos || 0);
+      const demo=data.demo || {};
+      const demoResumen=$('#demo-resumen'), demoVisitas=$('#demo-visitas');
+      if(demoResumen && demoVisitas){
+        demoResumen.textContent='Cuentas sintéticas adicionales: '+(demo.usuarios || 0)+'.';
+        demoVisitas.replaceChildren();
+        if((demo.visitas || []).length){
+          const details=create('details'); details.append(create('summary','','Actividad simulada (no se suma a las visitas reales)'));
+          const list=create('ul');
+          demo.visitas.forEach(item=>list.append(create('li','',item.vista+': '+item.visitas+' visitas simuladas / '+item.usuarios+' usuarios demo')));
+          details.append(list);demoVisitas.append(details);
+        }
+      }
       const actividad = data.medicos || {};
       $('#metric-medicos-activos').textContent = String(actividad.con_registros || 0);
       $('#metric-registros-asignados').textContent = String(actividad.asignados || 0);

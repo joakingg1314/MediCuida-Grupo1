@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import re
 import sqlite3
+import chat
 from datetime import date, datetime, time as dt_time, timedelta, timezone
 from urllib.parse import urlsplit, parse_qs
 
@@ -281,6 +282,8 @@ def dispatch(handler,method,path,connect):
                         VALUES(?,?,?,?,?,?)""",
                         (dni,cur.lastrowid,user["dni"],info["medico_nombre"],info["motivo"],
                          "El médico "+info["medico_nombre"]+" registró el medicamento "+info["nombre"]+". Motivo: "+info["motivo"]))
+                if user.get("rol") == "medico":
+                    chat.link(db,user["dni"],dni)
                 row=db.execute("SELECT * FROM tratamientos WHERE id=?",(cur.lastrowid,)).fetchone()
                 result=serialize_treatment(db,row)
             handler.json_out(201,{"tratamiento":result,"mensaje":"Tratamiento ficticio registrado."})

@@ -41,7 +41,7 @@ def collect_report_data(db):
                CASE WHEN p.id IS NULL THEN ''
                     ELSE TRIM(COALESCE(p.nombres,'') || ' ' || COALESCE(p.apellidos,''))
                END AS paciente_vinculado,
-               u.puesto
+               u.puesto, CASE WHEN u.correo LIKE '%@medicuida.example' THEN 'Simulado' ELSE 'Cuenta existente' END AS origen
         FROM usuarios u
         LEFT JOIN usuarios p ON p.dni=u.dni_paciente
         ORDER BY u.id
@@ -441,7 +441,7 @@ def build_workbook(data):
     kpi = data["kpis"]
 
     user_records = [[x["id"], x["nombres"], x["apellidos"], _role(x["rol"]),
-                     x["paciente_vinculado"], x["puesto"]] for x in users]
+                     x["paciente_vinculado"], x["puesto"], x.get("origen","Cuenta existente")] for x in users]
     medicine_records = [[x["codigo"], x["nombre"], x["categoria"], x["establecimiento"],
                          x["stock"], x["estado"]] for x in medicines]
     treatment_records = [
@@ -472,8 +472,8 @@ def build_workbook(data):
     users_sheet = _data_sheet(
         "Usuarios registrados",
         "Cuentas existentes al momento de generar el archivo. No se exportan DNI, correos, teléfonos ni credenciales. La tabla de usuarios no conserva fecha de alta.",
-        ["ID", "Nombres", "Apellidos", "Rol", "Paciente vinculado", "Puesto declarado"],
-        user_records, [9, 22, 25, 24, 28, 24]
+        ["ID", "Nombres", "Apellidos", "Rol", "Paciente vinculado", "Puesto declarado", "Origen"],
+        user_records, [9, 22, 38, 24, 38, 28, 20]
     )
     medicines_sheet = _data_sheet(
         "Inventario de medicamentos",
@@ -515,10 +515,12 @@ def build_workbook(data):
     _block(stats, 3, 10, "Tendencia mensual de visitas", ["Periodo", "Visitas"], month_chart_rows)
     doctor_chart_rows = [[_s(x["nombre"]), int(x["registros"] or 0)] for x in doctors] or [["Sin registros médicos", 0]]
     _block(stats, 3, 13, "Registros por médico", ["Médico", "Registros"], doctor_chart_rows)
-    stats[11][0] = ("Notas sobre la disponibilidad de datos", 4)
-    stats[12][0] = ("La tabla usuarios no guarda fecha de creación: no se calcula una tendencia de altas.", 2)
-    stats[13][0] = ("No existe historial de movimientos de stock: solo se informa el inventario actual.", 2)
-    stats[14][0] = ("No existe una tabla de citas médicas; el módulo equivalente de este informe es Tratamientos y tomas.", 2)
+    stats.extend([[(None,0)]*14 for _ in range(5)])
+    notes = len(stats)-4
+    stats[notes][0] = ("Notas sobre la disponibilidad de datos", 4)
+    stats[notes+1][0] = ("No existe fecha de alta de usuarios: no se calcula tendencia de altas.", 2)
+    stats[notes+2][0] = ("No existe historial de stock: solo se informa inventario actual.", 2)
+    stats[notes+3][0] = ("Los registros de cuentas Demo son sintéticos; no equivalen a actividad clínica real.", 2)
     stats_sheet = _sheet_xml(stats, [23, 14, 3, 25, 14, 3, 25, 14, 3, 24, 14, 3, 28, 14], freeze_rows=4)
 
     dash = _empty_matrix(62, 16)
@@ -568,14 +570,14 @@ def build_workbook(data):
     month_values = [int(x["visitas"] or 0) for x in data["monthly_visits"]] or [0]
 
     charts = [
-        _chart_xml("bar", "Usuarios por rol", "'Estadísticas'!A5:A8", "'Estadisticas'!B5:B8", role_categories, role_values),
-        _chart_xml("pie", "Disponibilidad del inventario", "'Estadisticas'!D5:D7", "'Estadisticas'!E5:E7", stock_categories, stock_values),
-        _chart_xml("bar", "Visitas por pestaña", f"'Estadisticas'!G5:G{4+len(visit_categories)}",
-                   f"'Estadisticas'!H5:H{4+len(visit_categories)}", visit_categories, visit_values),
-        _chart_xml("bar", "Registros por médico", f"'Estadisticas'!M5:M{4+len(doctor_categories)}",
-                   f"'Estadisticas'!N5:N{4+len(doctor_categories)}", doctor_categories, doctor_values, "bar"),
-        _chart_xml("line", "Tendencia mensual de visitas", f"'Estadisticas'!J5:J{4+len(month_categories)}",
-                   f"'Estadisticas'!K5:K{4+len(month_categories)}", month_categories, month_values),
+        _chart_xml("bar", "Usuarios por rol", "'Estadísticas'!A5:A8", "'Estadísticas'!B5:B8", role_categories, role_values),
+        _chart_xml("pie", "Disponibilidad del inventario", "'Estadísticas'!D5:D7", "'Estadísticas'!E5:E7", stock_categories, stock_values),
+        _chart_xml("bar", "Visitas por pestaña", f"'Estadísticas'!G5:G{4+len(visit_categories)}",
+                   f"'Estadísticas'!H5:H{4+len(visit_categories)}", visit_categories, visit_values),
+        _chart_xml("bar", "Registros por médico", f"'Estadísticas'!M5:M{4+len(doctor_categories)}",
+                   f"'Estadísticas'!N5:N{4+len(doctor_categories)}", doctor_categories, doctor_values, "bar"),
+        _chart_xml("line", "Tendencia mensual de visitas", f"'Estadísticas'!J5:J{4+len(month_categories)}",
+                   f"'Estadísticas'!K5:K{4+len(month_categories)}", month_categories, month_values),
     ]
     drawing = _drawing_xml([(0, 11, 7, 26), (8, 11, 15, 26), (0, 27, 7, 42),
                             (8, 27, 15, 42), (0, 43, 7, 58)])

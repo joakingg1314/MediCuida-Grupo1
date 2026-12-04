@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 import seguimiento
 import persistencia
 import excel_export
+import chat
+import demo
 from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -221,6 +223,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
     def do_GET(self):
         path=urlsplit(self.path).path
+        if chat.dispatch(self,"GET",path,connect): return
         if seguimiento.dispatch(self,"GET",path,connect): return
         if path=="/api/sesion":
             session=self.current_session()
@@ -298,7 +301,9 @@ class Handler(BaseHTTPRequestHandler):
                     GROUP BY t.autor_dni,t.titular_dni
                     ORDER BY registros DESC, medico, paciente
                 """).fetchall()]
+                datos_demo = demo.summary(c)
             return self.json_out(200, {
+                "demo": datos_demo,
                 "usuarios": {"total": total_usuarios, "pacientes": pacientes, "cuidadores": cuidadores, "medicos": medicos,
                              "ingresaron": usuarios_ingresaron, "accesos": ingresos_totales},
                 "visitas": visitas,
@@ -327,6 +332,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_origin(): return self.json_out(403,{"error":"Origen no autorizado."})
         path=urlsplit(self.path).path
+        if chat.dispatch(self,"POST",path,connect): return
         if seguimiento.dispatch(self,"POST",path,connect): return
         if path=="/api/logout":
             try:
@@ -440,6 +446,9 @@ def main():
     persistencia.restore_database(DB)
     init_db()
     seguimiento.create_tables(connect)
+    chat.create_tables(connect)
+    if os.environ.get("MEDICUIDA_SEED_DEMO") == "1":
+        print("Cuentas demo nuevas:", demo.seed(connect), flush=True)
     server=ThreadingHTTPServer((HOST,PORT),Handler)
     url=f"http://127.0.0.1:{PORT}"
     print("MediCuida Grupo 1",url,flush=True)

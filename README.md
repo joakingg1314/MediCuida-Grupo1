@@ -48,3 +48,11 @@ Los tests automatizados están en `tests/test_seguimiento.py` y su flujo de GitH
 - Perfil con celular de contacto editable, tamaño de texto mediano/grande/muy grande, temas de contraste y adaptación por tipo de daltonismo.
 - Asistente virtual por voz que describe cada pestaña y confirma acciones.
 - Blog de orientación y acceso al Observatorio de disponibilidad del SISMED (MINSA). Los enlaces oficiales son externos; el inventario del prototipo sigue siendo simulado.
+
+
+## Chat y 30 cuentas sintéticas (mejora en revisión)
+- En Blog, la conversación se habilita automáticamente al registrar una receta a un paciente o cuidador, también para registros históricos válidos. Cada participante puede buscar por nombre o DNI exacto dentro de sus propios vínculos. Los cuidadores no acceden al chat privado de un tercero por declarar su DNI.
+- Mensajes guardados en SQLite, con respaldo por el mecanismo PostgreSQL existente. El chat es un prototipo: no usar para datos clínicos reales ni urgencias.
+- Para una base de pruebas, configurar `MEDICUIDA_SEED_DEMO=1` al iniciar el servidor. Genera una única vez 15 pacientes, 10 cuidadores y 5 médicos sintéticos; no sobrescribe cuentas. Las contraseñas aleatorias no se publican ni exportan. Las visitas simuladas se registran por separado, sin fabricar accesos reales. Las asignaciones y tratamientos de ejemplo están identificados como Demo.
+- La exportación Excel identifica el origen de las cuentas y mantiene las credenciales fuera del archivo.
+- Google Analytics 4: pendiente de configurar una propiedad y revisar consentimiento/privacidad. No enviar DNI, nombre, correos, medicamentos, tratamientos, mensajes ni eventos clínicos a GA4. Los indicadores de tratamientos y visitas autenticadas permanecen en el dashboard propio.
