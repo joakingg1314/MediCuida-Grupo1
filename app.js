@@ -539,7 +539,7 @@
     heading.focus({preventScroll:true});
     heading.scrollIntoView({block:'start',behavior:'instant'});
   }
-  $('[data-stock-detail]').forEach(button=>button.addEventListener('click',()=>abrirDetalleStock(button.dataset.stockDetail)));
+  $$('[data-stock-detail]').forEach(button=>button.addEventListener('click',()=>abrirDetalleStock(button.dataset.stockDetail)));
   $('#volver-dashboard-stock').addEventListener('click',()=>mostrarVista('dashboard'));
   function mostrarDashboard() {
     const registros = registrosFiltrados($('#categoria-dashboard').value,$('#establecimiento-dashboard').value);
@@ -551,7 +551,7 @@
     $('#metric-unidades').textContent = unidades.toLocaleString('es-PE');
     $('#metric-porcentaje').textContent = `${porcentaje}%`;
     const detailValues=[total,disponibles,criticos,agotados,porcentaje+'%',unidades];
-    $('[data-stock-detail]').forEach((button,i)=>button.setAttribute('aria-label',button.querySelector('p').textContent+': '+detailValues[i]+'. Ver detalle de medicamentos'));
+    $$('[data-stock-detail]').forEach((button,i)=>button.setAttribute('aria-label',button.querySelector('p').textContent+': '+detailValues[i]+'. Ver detalle de medicamentos'));
     $('#total-dona').textContent = String(total);
     graficoCategorias(registros);
     graficoDistribucion(registros);
