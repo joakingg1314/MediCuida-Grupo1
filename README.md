@@ -59,3 +59,8 @@ Los tests automatizados están en `tests/test_seguimiento.py` y su flujo de GitH
 
 ### Integración de Google Analytics 4
 El flujo G-SLN2PLK9JH se conecta solo a /estadisticas-demo, página pública independiente y sin datos de cuentas. El script se carga únicamente después de aceptar medición; se desactivan personalización y señales publicitarias. Mantener la medición mejorada apagada en la propiedad de GA4. Eventos: page_view y demo_click (demo_section con tres valores fijos). Los accesos, registros, visitas a secciones autenticadas, tratamientos y medicamentos permanecen en el dashboard propio; no se envían a Google. No usar el prototipo con información clínica real. Comprobar en Tiempo real de Analytics tras el despliegue; los bloqueadores pueden impedir recepción. Se requiere revisión de privacidad antes de cualquier uso fuera de la demostración académica.
+
+### Cierre de mejoras
+- Al restaurar la base persistente del servicio, se activa la generación idempotente de 30 cuentas sintéticas (puede deshabilitarse mediante MEDICUIDA_SEED_DEMO=0). No se modifican cuentas anteriores. Las cuentas sintéticas son registros de prueba para el dashboard, no cuentas de acceso distribuido: tienen claves aleatorias no recuperables. El acceso interactivo se prueba con las cuentas de prueba existentes.
+- El dashboard separa las visitas simuladas y reales del prototipo, y muestra los medicamentos más registrados en la base académica. El botón Excel de cuentas genera una descarga independiente con ID interno, nombre, rol y origen, sin credenciales.
+- Chat en Blog, búsqueda exacta por DNI sin transmitirlo en la URL, recarga automática cuando se mantiene la conversación abierta y verificación de acceso en servidor.

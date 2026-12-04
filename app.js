@@ -260,7 +260,7 @@
     chatVersion++;
     chatActivo = null;
     $('#chat-persona').textContent = 'Selecciona una conversación';
-    $('#chat-mensajes').replaceChildren();
+    $('#chat-mensajes').replaceChildren(); delete $('#chat-mensajes').dataset.signature;
     $('#chat-contactos').replaceChildren();
     $('#chat-form').hidden = true;
     $('#chat-texto').value = '';
@@ -272,14 +272,14 @@
     const status = $('#chat-estado');
     try {
       const q = $('#chat-busqueda').value.trim();
-      const data = await api('/api/chat/buscar?q='+encodeURIComponent(q));
+      const data = await api('/api/chat/buscar',{method:'POST',body:JSON.stringify({q})});
       if (version !== chatVersion) return;
       const list = $('#chat-contactos');
       list.replaceChildren();
       (data.conversaciones || []).forEach(item => {
         const button=create('button','btn btn-soft chat-contacto',item.nombre+' · DNI ••••'+item.dni_final);
         button.type='button';
-        button.addEventListener('click',()=>{chatActivo=item.id;$('#chat-persona').textContent=item.nombre;$('#chat-form').hidden=false;$('#chat-texto').value='';$('#chat-mensajes').replaceChildren();cargarMensajes();});
+        button.addEventListener('click',()=>{chatActivo=item.id;$('#chat-persona').textContent=item.nombre;$('#chat-form').hidden=false;$('#chat-texto').value='';$('#chat-mensajes').replaceChildren(); delete $('#chat-mensajes').dataset.signature;cargarMensajes();});
         list.append(button);
       });
       status.textContent = list.children.length ? '' : 'No hay conversaciones que coincidan. Se habilitan al registrar una receta.';
@@ -292,6 +292,9 @@
       const data=await api('/api/chat/'+id);
       if(id!==chatActivo || version!==chatVersion) return;
       const list=$('#chat-mensajes');
+      const signature=JSON.stringify(data.mensajes || []);
+      if(list.dataset.signature===signature) return;
+      list.dataset.signature=signature;
       list.replaceChildren();
       (data.mensajes || []).forEach(m=>{
         const item=create('div',m.propio?'chat-burbuja propia':'chat-burbuja');
@@ -305,6 +308,7 @@
   $('#chat-actualizar').addEventListener('click',cargarChats);
   $('#chat-busqueda').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();cargarChats();}});
   $('#chat-recargar').addEventListener('click',cargarMensajes);
+  setInterval(()=>{if(chatActivo && usuarioActual && !$('#vista-blog').hidden && !$('#aplicacion').hidden && document.visibilityState==='visible') cargarMensajes();},8000);
   $('#chat-form').addEventListener('submit',async e=>{
     e.preventDefault();
     const id=chatActivo, version=chatVersion;
@@ -550,6 +554,8 @@
           details.append(list);demoVisitas.append(details);
         }
       }
+      const top=$('#top-registros');
+      if(top){top.replaceChildren();top.append(create('h3','','Medicamentos más registrados (datos de demostración)'));const ul=create('ul');(data.top_registros||[]).forEach(x=>ul.append(create('li','',x.nombre+' · '+x.registros+' registros')));top.append(ul);}
       const actividad = data.medicos || {};
       $('#metric-medicos-activos').textContent = String(actividad.con_registros || 0);
       $('#metric-registros-asignados').textContent = String(actividad.asignados || 0);
@@ -676,13 +682,12 @@
     $('#categoria-dashboard').value='';$('#establecimiento-dashboard').value='';mostrarDashboard();
   });
 
-  $('#exportar-dashboard-excel').addEventListener('click', async () => {
-    const boton = $('#exportar-dashboard-excel');
+  async function descargarExcel(boton, ruta) {
     const textoOriginal = boton.textContent;
     boton.disabled = true;
     boton.textContent = 'Generando Excel...';
     try {
-      const response = await fetch('/api/dashboard/exportar-excel', { credentials: 'same-origin' });
+      const response = await fetch(ruta, { credentials: 'same-origin' });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.error || 'No se pudo generar el archivo Excel.');
@@ -707,7 +712,9 @@
       boton.disabled = false;
       boton.textContent = textoOriginal;
     }
-  });
+  }
+  $('#exportar-dashboard-excel').addEventListener('click',()=>descargarExcel($('#exportar-dashboard-excel'),'/api/dashboard/exportar-excel'));
+  $('#exportar-usuarios-excel').addEventListener('click',()=>descargarExcel($('#exportar-usuarios-excel'),'/api/dashboard/exportar-usuarios'));
 
   // ------------------------ CRUD DE INVENTARIO · API con respaldo PostgreSQL ------------------------
   function actualizarVistaPreviaStock() {

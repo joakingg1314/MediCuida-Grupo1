@@ -67,10 +67,13 @@ def seed(connect):
         db.execute("INSERT INTO configuracion(clave,valor) VALUES('demo30_v1','1')")
     return 30
 
-def summary(db):
-    db.execute("""CREATE TABLE IF NOT EXISTS visitas_demo (
+def create_tables(connect):
+    with connect() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS visitas_demo (
         id INTEGER PRIMARY KEY AUTOINCREMENT,dni TEXT NOT NULL,
         rol TEXT NOT NULL,vista TEXT NOT NULL,visitado_en TEXT NOT NULL)""")
-    return {"usuarios":db.execute("SELECT COUNT(*) FROM usuarios WHERE correo LIKE '%@medicuida.example'").fetchone()[0],
+
+def summary(db):
+    return {"usuarios":db.execute("SELECT COUNT(*) FROM usuarios WHERE correo LIKE '%@medicuida.example' AND apellidos LIKE '% Demo %'").fetchone()[0],
             "visitas":[dict(r) for r in db.execute("""SELECT vista,COUNT(*) AS visitas,
                         COUNT(DISTINCT dni) AS usuarios FROM visitas_demo GROUP BY vista ORDER BY visitas DESC""")]}

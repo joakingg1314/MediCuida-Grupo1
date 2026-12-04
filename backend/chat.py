@@ -1,5 +1,4 @@
 """Mensajería privada para el prototipo académico; nunca introducir datos reales."""
-from urllib.parse import urlsplit, parse_qs
 import re
 import sqlite3
 
@@ -78,14 +77,17 @@ def dispatch(handler, method, path, connect):
                 return True
             role=current["rol"]
             rows=members(db,dni,role)
-            if method=="GET" and path in ("/api/chat","/api/chat/buscar"):
-                q=parse_qs(urlsplit(handler.path).query).get("q",[""])[0].strip().casefold()[:120]
+            if (method=="GET" and path=="/api/chat") or (method=="POST" and path=="/api/chat/buscar"):
+                query=handler.read_data().get("q","") if method=="POST" else ""
+                if not isinstance(query,str) or len(query)>120:
+                    raise ValueError("Búsqueda inválida.")
+                q=query.strip().casefold()
                 records=[]
                 for r in rows:
                     other=r["titular"] if role=="medico" else r["medico"]
                     other_dni=r["titular_dni"] if role=="medico" else r["medico_dni"]
                     # No mostrar DNI completo; aceptar búsqueda exacta solo en vínculos autorizados.
-                    if not q or q in other.casefold() or q==other_dni:
+                    if not q or (q.isdecimal() and q==other_dni) or (not q.isdecimal() and q in other.casefold()):
                         records.append({"id":r["id"],"nombre":other,"dni_final":other_dni[-4:]})
                 handler.json_out(200,{"conversaciones":records})
                 return True
