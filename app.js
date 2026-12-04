@@ -710,12 +710,12 @@
     $('#categoria-dashboard').value='';$('#establecimiento-dashboard').value='';mostrarDashboard();
   });
 
-  async function descargarExcel(boton, ruta) {
+  async function descargarExcel(boton, ruta, opciones = {}) {
     const textoOriginal = boton.textContent;
     boton.disabled = true;
     boton.textContent = 'Generando Excel...';
     try {
-      const response = await fetch(ruta, { credentials: 'same-origin' });
+      const response = await fetch(ruta, { credentials: 'same-origin', ...opciones });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.error || 'No se pudo generar el archivo Excel.');
@@ -743,6 +743,13 @@
   }
   $('#exportar-dashboard-excel').addEventListener('click',()=>descargarExcel($('#exportar-dashboard-excel'),'/api/dashboard/exportar-excel'));
   $('#exportar-usuarios-excel').addEventListener('click',()=>descargarExcel($('#exportar-usuarios-excel'),'/api/dashboard/exportar-usuarios'));
+
+  $('#form-accesos-demo').addEventListener('submit',event=>{
+    event.preventDefault();
+    const input=$('#clave-accesos-demo'), clave=input.value;
+    input.value='';
+    descargarExcel($('#exportar-accesos-demo'),'/api/dashboard/exportar-accesos-demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave})});
+  });
 
   // ------------------------ CRUD DE INVENTARIO · API con respaldo PostgreSQL ------------------------
   function actualizarVistaPreviaStock() {

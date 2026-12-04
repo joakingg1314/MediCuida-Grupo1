@@ -336,6 +336,34 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if chat.dispatch(self,"POST",path,connect): return
         if seguimiento.dispatch(self,"POST",path,connect): return
+        if path=="/api/dashboard/exportar-accesos-demo":
+            if not self.auth_medico(): return
+            try:
+                data=self.read_data()
+            except ValueError as exc:
+                return self.json_out(400,{"error":str(exc)})
+            key=os.environ.get("MEDICUIDA_DEMO_ACCESS_KEY","")
+            supplied=data.get("clave")
+            if len(key)<32:
+                return self.json_out(503,{"error":"El propietario debe configurar la clave privada de accesos demo."})
+            if not isinstance(supplied,str) or not hmac.compare_digest(key.encode(),supplied.encode()):
+                return self.json_out(403,{"error":"Clave de exportación incorrecta."})
+            try:
+                with connect() as c:
+                    rows=demo.access_rows(c,key)
+                payload=excel_export.build_demo_access_workbook(rows)
+                self.send_response(200)
+                self.headers_common()
+                self.send_header("Content-Type","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                self.send_header("Content-Disposition",'attachment; filename="MediCuida_Accesos_Demo.xlsx"')
+                self.send_header("Content-Length",str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            except ValueError as exc:
+                return self.json_out(409,{"error":str(exc)})
+            except Exception:
+                return self.json_out(500,{"error":"No se pudo generar el archivo privado."})
         if path=="/api/logout":
             try:
                 cookies=SimpleCookie();cookies.load(self.headers.get("Cookie",""))
@@ -453,6 +481,13 @@ def main():
     # Activar una vez en el servicio con copia restaurada; localmente solo por solicitud expresa.
     if os.environ.get("MEDICUIDA_SEED_DEMO", "1" if restored else "0") == "1":
         print("Cuentas demo nuevas:", demo.seed(connect), flush=True)
+    access_key=os.environ.get("MEDICUIDA_DEMO_ACCESS_KEY","")
+    if access_key:
+        try:
+            print("Accesos demo habilitados o rotados:",demo.configure_access(connect,access_key),flush=True)
+        except ValueError:
+            # No interrumpir el servicio si el lote no coincide. No imprimir claves.
+            print("Accesos demo no habilitados: revisar la configuración y el lote.",flush=True)
     server=ThreadingHTTPServer((HOST,PORT),Handler)
     url=f"http://127.0.0.1:{PORT}"
     print("MediCuida Grupo 1",url,flush=True)

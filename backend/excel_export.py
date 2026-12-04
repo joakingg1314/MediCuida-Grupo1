@@ -692,6 +692,17 @@ def build_accounts_workbook(data):
     sheet = _data_sheet("Registro de cuentas | MediCuida",
         "Total: "+str(len(users))+". Cuentas existentes y sintéticas. No se exportan DNI, correos, teléfonos ni contraseñas.",
         ["ID interno","Nombres","Apellidos","Rol","Origen"],records,[14,24,42,26,22])
+    return _single_sheet_workbook(sheet)
+
+def build_demo_access_workbook(records):
+    """Exportación privada, exclusivamente del lote sintético."""
+    sheet = _data_sheet("Accesos de demostración | MediCuida",
+        "Archivo privado: 30 cuentas ficticias. Usar únicamente en el prototipo. No publicar ni adjuntar al informe académico.",
+        ["Nombres","Apellidos","Rol","DNI de prueba","Contraseña de prueba"],
+        [[r[0],r[1],_role(r[2]),r[3],r[4]] for r in records],[20,38,18,20,35])
+    return _single_sheet_workbook(sheet)
+
+def _single_sheet_workbook(sheet):
     xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     rel = 'http://schemas.openxmlformats.org/package/2006/relationships'
     office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'

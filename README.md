@@ -70,3 +70,6 @@ Las tablas, tarjetas de tratamientos, horarios, estados vacíos, navegación act
 
 ### Navegación desde indicadores de stock
 Los seis indicadores del Dashboard abren Disponibilidad con filtros de categoría y establecimiento conservados. Disponibles (>10), críticos (1–10) y agotados (0) son categorías excluyentes; el porcentaje de disponibilidad incluye todos los registros con existencias (>0). Los listados son ficticios y no determinan decisiones clínicas.
+
+### Acceso privado a las 30 cuentas ficticias
+Configurar en Render MEDICUIDA_DEMO_ACCESS_KEY con una clave aleatoria privada de al menos 32 caracteres. Al iniciar, únicamente el lote sintético exacto se habilita con contraseñas individuales derivadas de esa clave y almacenadas como hashes. Reiniciar con la misma clave no modifica las contraseñas. El propietario inicia sesión como médico, abre Dashboard > Accesos privados de las 30 cuentas de demostración, introduce la clave de exportación y descarga el Excel. No publicar la clave ni el archivo. El Excel general sigue sin contraseñas. Cambiar la clave de entorno rota únicamente las credenciales demo. No utilizar con información clínica real.
