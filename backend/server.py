@@ -32,7 +32,7 @@ SESSIONS = {}
 LOCK = Lock()
 SESSION_AGE = 8 * 3600
 COOKIE = "medicuida_session"
-STATIC = {"/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/app.js": "app.js"}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/app.js": "app.js", "/estadisticas-demo": "estadisticas-demo.html", "/analytics-demo.js": "analytics-demo.js"}
 MIMES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript; charset=utf-8"}
 MED_PATH = re.compile(r"^/api/medicamentos/MED-(\d{1,9})$")
 DNI = re.compile(r"^[0-9]{8}$")

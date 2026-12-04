@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Validar sintaxis completa del frontend
-        run: node --check app.js
+        run: node --check app.js && node --check analytics-demo.js
       - name: Probar filtros y accesibilidad del frontend
         run: node tests/test_filtros.js
       - name: Revisar sintaxis de backend
