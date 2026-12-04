@@ -41,7 +41,7 @@ def collect_report_data(db):
                CASE WHEN p.id IS NULL THEN ''
                     ELSE TRIM(COALESCE(p.nombres,'') || ' ' || COALESCE(p.apellidos,''))
                END AS paciente_vinculado,
-               u.puesto
+               u.puesto, CASE WHEN u.correo LIKE '%@medicuida.example' THEN 'Simulado' ELSE 'Cuenta existente' END AS origen
         FROM usuarios u
         LEFT JOIN usuarios p ON p.dni=u.dni_paciente
         ORDER BY u.id
@@ -159,7 +159,11 @@ def collect_report_data(db):
     out_of_stock = sum(1 for x in medicines if x["estado"] == "Sin stock")
     assignment_total = sum(int(x.get("asignados") or 0) for x in doctor_activity)
 
+    demo_visits = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='visitas_demo'").fetchone():
+        demo_visits = [dict(r) for r in db.execute("SELECT vista,COUNT(*) AS visitas,COUNT(DISTINCT dni) AS usuarios FROM visitas_demo GROUP BY vista ORDER BY visitas DESC")]
     return {
+        "demo_visits":demo_visits,
         "generated": datetime.now().astimezone().isoformat(timespec="seconds"),
         "users": users, "medicines": medicines, "visits": visits,
         "monthly_visits": monthly_visits, "treatments": treatments,
@@ -225,7 +229,9 @@ def _sheet_xml(rows, widths, freeze_rows=0, auto_filter=None, merges=None, drawi
     row_xml = []
     for r_idx, row in enumerate(rows, 1):
         cells = "".join(_cell_xml(r_idx, c_idx, item) for c_idx, item in enumerate(row, 1) if item is not None)
-        row_xml.append(f'<row r="{r_idx}" spans="1:{max_cols}">{cells}</row>')
+        height = (32 if r_idx == 1 else 42 if r_idx == 2 else 32 if r_idx == 4 else 30) if freeze_rows and auto_filter else None
+        height_attr = f' ht="{height}" customHeight="1"' if height else ""
+        row_xml.append(f'<row r="{r_idx}" spans="1:{max_cols}"{height_attr}>{cells}</row>')
     pane = ""
     if freeze_rows:
         pane = f'<pane ySplit="{freeze_rows}" topLeftCell="A{freeze_rows+1}" activePane="bottomLeft" state="frozen"/>'
@@ -240,7 +246,7 @@ def _sheet_xml(rows, widths, freeze_rows=0, auto_filter=None, merges=None, drawi
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         f'<dimension ref="A1:{_col(max_cols)}{max_rows}"/>'
-        '<sheetViews><sheetView workbookViewId="0">'
+        '<sheetViews><sheetView workbookViewId="0" showGridLines="0">'
         f'{pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="19"/>'
         f'<cols>{cols_xml}</cols><sheetData>{"".join(row_xml)}</sheetData>'
         f'{filter_xml}{merges_xml}'
@@ -270,17 +276,19 @@ def _data_sheet(title, note, headers, records, widths, state_col=None):
     cols = len(headers)
     rows = _title_rows(title, note, cols)
     rows.append([(h, 3) for h in headers])
-    for record in records:
+    for row_index, record in enumerate(records):
         row = []
         for idx, value in enumerate(record):
             style = 8 if isinstance(value, (int, float)) and not isinstance(value, bool) else 7
+            if row_index % 2:
+                style = 13 if style == 8 else 12
             if state_col is not None and idx == state_col:
                 label = _s(value)
                 style = 9 if label == "Disponible" else (10 if label == "Crítico" else 11)
             row.append((value, style))
         rows.append(row)
     last_row = max(4, len(rows))
-    return _sheet_xml(rows, widths, freeze_rows=4, auto_filter=f"A4:{_col(cols)}{last_row}")
+    return _sheet_xml(rows, widths, freeze_rows=4, auto_filter=f"A4:{_col(cols)}{last_row}", merges=[f"A1:{_col(cols)}1",f"A2:{_col(cols)}2"])
 
 
 def _block(matrix, start_row, start_col, title, headers, data):
@@ -412,7 +420,7 @@ def _styles_xml():
 <border><left style="thin"><color rgb="FFD9E4EC"/></left><right style="thin"><color rgb="FFD9E4EC"/></right><top style="thin"><color rgb="FFD9E4EC"/></top><bottom style="thin"><color rgb="FFD9E4EC"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="12">
+<cellXfs count="14">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0"><alignment horizontal="left" vertical="center"/></xf>
 <xf numFmtId="0" fontId="3" fillId="3" borderId="0" xfId="0"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
@@ -425,6 +433,8 @@ def _styles_xml():
 <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="3" borderId="1" xfId="0"><alignment horizontal="right" vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
@@ -441,7 +451,7 @@ def build_workbook(data):
     kpi = data["kpis"]
 
     user_records = [[x["id"], x["nombres"], x["apellidos"], _role(x["rol"]),
-                     x["paciente_vinculado"], x["puesto"]] for x in users]
+                     x["paciente_vinculado"], x["puesto"], x.get("origen","Cuenta existente")] for x in users]
     medicine_records = [[x["codigo"], x["nombre"], x["categoria"], x["establecimiento"],
                          x["stock"], x["estado"]] for x in medicines]
     treatment_records = [
@@ -469,11 +479,13 @@ def build_workbook(data):
     for x in data["monthly_visits"]:
         report_records.append(["Visitas por mes", x["periodo"], "", "", int(x["visitas"] or 0), 0, 0, 0])
 
+    for x in data.get("demo_visits", []):
+        report_records.append(["Visitas simuladas", _view(x["vista"]), "", "", int(x["visitas"]), int(x["usuarios"]), 0, 0])
     users_sheet = _data_sheet(
         "Usuarios registrados",
         "Cuentas existentes al momento de generar el archivo. No se exportan DNI, correos, teléfonos ni credenciales. La tabla de usuarios no conserva fecha de alta.",
-        ["ID", "Nombres", "Apellidos", "Rol", "Paciente vinculado", "Puesto declarado"],
-        user_records, [9, 22, 25, 24, 28, 24]
+        ["ID", "Nombres", "Apellidos", "Rol", "Paciente vinculado", "Puesto declarado", "Origen"],
+        user_records, [9, 22, 38, 24, 38, 28, 20]
     )
     medicines_sheet = _data_sheet(
         "Inventario de medicamentos",
@@ -515,10 +527,12 @@ def build_workbook(data):
     _block(stats, 3, 10, "Tendencia mensual de visitas", ["Periodo", "Visitas"], month_chart_rows)
     doctor_chart_rows = [[_s(x["nombre"]), int(x["registros"] or 0)] for x in doctors] or [["Sin registros médicos", 0]]
     _block(stats, 3, 13, "Registros por médico", ["Médico", "Registros"], doctor_chart_rows)
-    stats[11][0] = ("Notas sobre la disponibilidad de datos", 4)
-    stats[12][0] = ("La tabla usuarios no guarda fecha de creación: no se calcula una tendencia de altas.", 2)
-    stats[13][0] = ("No existe historial de movimientos de stock: solo se informa el inventario actual.", 2)
-    stats[14][0] = ("No existe una tabla de citas médicas; el módulo equivalente de este informe es Tratamientos y tomas.", 2)
+    stats.extend([[None]*14 for _ in range(5)])
+    notes = len(stats)-4
+    stats[notes][0] = ("Notas sobre la disponibilidad de datos", 4)
+    stats[notes+1][0] = ("No existe fecha de alta de usuarios: no se calcula tendencia de altas.", 2)
+    stats[notes+2][0] = ("No existe historial de stock: solo se informa inventario actual.", 2)
+    stats[notes+3][0] = ("Los registros de cuentas Demo son sintéticos; no equivalen a actividad clínica real.", 2)
     stats_sheet = _sheet_xml(stats, [23, 14, 3, 25, 14, 3, 25, 14, 3, 24, 14, 3, 28, 14], freeze_rows=4)
 
     dash = _empty_matrix(62, 16)
@@ -568,14 +582,14 @@ def build_workbook(data):
     month_values = [int(x["visitas"] or 0) for x in data["monthly_visits"]] or [0]
 
     charts = [
-        _chart_xml("bar", "Usuarios por rol", "'Estadísticas'!A5:A8", "'Estadisticas'!B5:B8", role_categories, role_values),
-        _chart_xml("pie", "Disponibilidad del inventario", "'Estadisticas'!D5:D7", "'Estadisticas'!E5:E7", stock_categories, stock_values),
-        _chart_xml("bar", "Visitas por pestaña", f"'Estadisticas'!G5:G{4+len(visit_categories)}",
-                   f"'Estadisticas'!H5:H{4+len(visit_categories)}", visit_categories, visit_values),
-        _chart_xml("bar", "Registros por médico", f"'Estadisticas'!M5:M{4+len(doctor_categories)}",
-                   f"'Estadisticas'!N5:N{4+len(doctor_categories)}", doctor_categories, doctor_values, "bar"),
-        _chart_xml("line", "Tendencia mensual de visitas", f"'Estadisticas'!J5:J{4+len(month_categories)}",
-                   f"'Estadisticas'!K5:K{4+len(month_categories)}", month_categories, month_values),
+        _chart_xml("bar", "Usuarios por rol", "'Estadísticas'!A5:A8", "'Estadísticas'!B5:B8", role_categories, role_values),
+        _chart_xml("pie", "Disponibilidad del inventario", "'Estadísticas'!D5:D7", "'Estadísticas'!E5:E7", stock_categories, stock_values),
+        _chart_xml("bar", "Visitas por pestaña", f"'Estadísticas'!G5:G{4+len(visit_categories)}",
+                   f"'Estadísticas'!H5:H{4+len(visit_categories)}", visit_categories, visit_values),
+        _chart_xml("bar", "Registros por médico", f"'Estadísticas'!M5:M{4+len(doctor_categories)}",
+                   f"'Estadísticas'!N5:N{4+len(doctor_categories)}", doctor_categories, doctor_values, "bar"),
+        _chart_xml("line", "Tendencia mensual de visitas", f"'Estadísticas'!J5:J{4+len(month_categories)}",
+                   f"'Estadísticas'!K5:K{4+len(month_categories)}", month_categories, month_values),
     ]
     drawing = _drawing_xml([(0, 11, 7, 26), (8, 11, 15, 26), (0, 27, 7, 42),
                             (8, 27, 15, 42), (0, 43, 7, 58)])
@@ -667,4 +681,33 @@ def build_workbook(data):
             zf.writestr(f"xl/charts/chart{index}.xml", chart)
         zf.writestr("docProps/core.xml", core)
         zf.writestr("docProps/app.xml", app_props)
+    return output.getvalue()
+
+
+def build_accounts_workbook(data):
+    """XLSX de cuentas sin DNI, correo, teléfono o credenciales."""
+    users = data["users"]
+    records = [[u["id"],u["nombres"],u["apellidos"],_role(u["rol"]),
+                u.get("origen","Cuenta existente")] for u in users]
+    sheet = _data_sheet("Registro de cuentas | MediCuida",
+        "Total: "+str(len(users))+". Cuentas existentes y sintéticas. No se exportan DNI, correos, teléfonos ni contraseñas.",
+        ["ID interno","Nombres","Apellidos","Rol","Origen"],records,[14,24,42,26,22])
+    xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    rel = 'http://schemas.openxmlformats.org/package/2006/relationships'
+    office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    output=BytesIO()
+    with ZipFile(output,"w",ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml",xml+
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+            '<Default Extension="xml" ContentType="application/xml"/>'+
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
+        zf.writestr("_rels/.rels",xml+f'<Relationships xmlns="{rel}"><Relationship Id="rId1" Type="{office}/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        zf.writestr("xl/workbook.xml",xml+f'<workbook xmlns="{main}" xmlns:r="{office}"><bookViews><workbookView/></bookViews><sheets><sheet name="Cuentas" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        zf.writestr("xl/_rels/workbook.xml.rels",xml+f'<Relationships xmlns="{rel}"><Relationship Id="rId1" Type="{office}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{office}/styles" Target="styles.xml"/></Relationships>')
+        zf.writestr("xl/styles.xml",_styles_xml())
+        zf.writestr("xl/worksheets/sheet1.xml",sheet)
     return output.getvalue()

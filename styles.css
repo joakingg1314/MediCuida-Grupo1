@@ -1640,3 +1640,15 @@ body.theme-negro .btn-soft,body.theme-negro .btn-outline,body.theme-verde .btn-s
   color:var(--ink); background:var(--surface); border:2px solid var(--blue-dark);
 }
 body.theme-blanco .btn-soft,body.theme-blanco .btn-outline { color:#00336b; background:#fff; border:2px solid #00336b; }
+
+/* Mensajería de demostración: conserva contraste y navegación por teclado. */
+.chat-panel{margin:1.5rem 0;padding:1.5rem}
+.chat-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.25rem;margin-top:1rem}
+.chat-contactos{display:grid;gap:.5rem}
+.chat-contacto{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.chat-mensajes{min-height:8rem;max-height:22rem;overflow:auto;border:1px solid currentColor;border-radius:.6rem;padding:.75rem;margin-bottom:1rem}
+.chat-burbuja{padding:.65rem .8rem;margin:.45rem 0;border:1px solid currentColor;border-radius:.6rem;max-width:90%;overflow-wrap:anywhere}
+.chat-burbuja.propia{margin-left:auto}
+.chat-burbuja p{white-space:pre-wrap;margin:.25rem 0}
+.chat-panel textarea{width:100%;resize:vertical;font:inherit}
+@media(max-width:680px){.chat-layout{grid-template-columns:1fr}.chat-panel{padding:1rem}}

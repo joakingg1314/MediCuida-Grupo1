@@ -67,3 +67,8 @@ assert.ok(js.includes("Asistente virtual activado"),"Falta el anuncio inicial de
 assert.ok(js.includes("/api/visitas"),"Falta el registro de visitas por pestaña");
 
 console.log("✓ Filtros de stock, accesibilidad visual y confirmaciones habladas verificados");
+
+assert.equal((html.match(/id="chat-title"/g)||[]).length,1);
+assert.ok(html.indexOf('id="chat-title"')>html.indexOf('id="vista-blog"'));
+assert.ok(html.indexOf('id="chat-title"')<html.indexOf('id="vista-perfil"'));
+assert.ok(html.includes('id="exportar-usuarios-excel"'));

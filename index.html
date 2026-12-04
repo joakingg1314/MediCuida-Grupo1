@@ -15,7 +15,7 @@
     <div class="login-side">
       <div class="brand brand-light"><span class="brand-icon" aria-hidden="true">+</span><span>MediCuida</span></div>
       <div class="login-side-content">
-        <span class="eyebrow light">PROYECTO UNIVERSITARIO · GRUPO 1</span>
+        <span class="eyebrow light">PROYECTO UNIVERSITARIO · GRUPO 1</span><p><a href="/estadisticas-demo" class="btn btn-white">Demostración pública de estadísticas</a></p>
         <h1>Información más clara.<br />Atención más cercana.</h1>
         <p>MediCuida reúne herramientas para explorar medicamentos y organizar tratamientos desde una plataforma clara, inclusiva y fácil de usar.</p>
         <div class="login-services" aria-label="¿Qué puedes hacer en MediCuida?">
@@ -176,7 +176,7 @@
       <section class="view" id="vista-dashboard" aria-labelledby="dashboard-titulo" hidden>
         <div class="page-top container"><span class="eyebrow">PANEL DE CONTROL · ADMINISTRACIÓN</span><h1 id="dashboard-titulo">Dashboard de gestión</h1><p>Resumen del inventario, actividad de usuarios, visitas por sección y registros realizados por los médicos.</p></div>
         <div class="container page-body">
-          <div class="filter-panel dashboard-filters"><div class="field"><label for="categoria-dashboard">Filtrar por categoría</label><select id="categoria-dashboard"><option value="">Todas las categorías</option></select></div><div class="field"><label for="establecimiento-dashboard">Filtrar por establecimiento</label><select id="establecimiento-dashboard"><option value="">Todos los establecimientos</option></select></div><button class="btn btn-soft align-end" id="reiniciar-dashboard" type="button">Restablecer filtros</button><button class="btn btn-primary align-end" id="exportar-dashboard-excel" type="button" aria-label="Generar y descargar informe Excel"><span aria-hidden="true">⇩</span> Generar Excel</button></div>
+          <div class="filter-panel dashboard-filters"><div class="field"><label for="categoria-dashboard">Filtrar por categoría</label><select id="categoria-dashboard"><option value="">Todas las categorías</option></select></div><div class="field"><label for="establecimiento-dashboard">Filtrar por establecimiento</label><select id="establecimiento-dashboard"><option value="">Todos los establecimientos</option></select></div><button class="btn btn-soft align-end" id="reiniciar-dashboard" type="button">Restablecer filtros</button><button class="btn btn-primary align-end" id="exportar-dashboard-excel" type="button" aria-label="Generar y descargar informe Excel"><span aria-hidden="true">⇩</span> Generar Excel</button><button class="btn btn-soft align-end" id="exportar-usuarios-excel" type="button">Excel de cuentas</button></div>
           <section class="dashboard-section" aria-labelledby="dashboard-users-title">
             <div class="section-head"><div><span class="eyebrow">COMUNIDAD</span><h2 id="dashboard-users-title">Usuarios registrados</h2></div><p>Los indicadores separan las cuentas por rol para evitar duplicar médicos como pacientes o cuidadores.</p></div>
             <div class="metric-grid dashboard-user-grid">
@@ -208,9 +208,9 @@
           </section>
           <section class="dashboard-section">
             <div class="dashboard-analytics-grid">
-              <article class="chart-card"><div class="chart-heading"><h2>Visitas por pestaña</h2><p>Entradas registradas por sección y usuarios distintos</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Pestaña</th><th>Visitas</th><th>Usuarios</th></tr></thead><tbody id="tabla-visitas-dashboard"><tr><td colspan="3">Cargando actividad…</td></tr></tbody></table></div></article>
-              <article class="chart-card"><div class="chart-heading"><h2>Actividad de los médicos</h2><p>Registros de medicamentos propios y asignados a pacientes</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Registros</th><th>Asignados</th><th>Pacientes</th><th>Modificaciones</th></tr></thead><tbody id="tabla-medicos-dashboard"><tr><td colspan="5">Cargando actividad…</td></tr></tbody></table></div></article>
-              <article class="chart-card"><div class="chart-heading"><h2>Asignaciones por paciente</h2><p>Cuántos registros realizó cada médico para cada paciente</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Paciente</th><th>DNI (últimos 4)</th><th>Registros</th></tr></thead><tbody id="tabla-asignaciones-dashboard"><tr><td colspan="4">Cargando asignaciones…</td></tr></tbody></table></div></article>
+              <article class="chart-card"><div class="chart-heading"><h2>Visitas por pestaña</h2><p>Entradas registradas por sección y usuarios distintos (actividad registrada, no simulada)</p><div id="demo-resumen" role="status"></div><div id="demo-visitas"></div><div id="top-registros"></div></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Pestaña</th><th>Visitas</th><th>Usuarios</th></tr></thead><tbody id="tabla-visitas-dashboard"><tr><td colspan="3">Cargando actividad…</td></tr></tbody></table></div></article>
+              <article class="chart-card"><div class="chart-heading"><h2>Actividad de los médicos</h2><p>Incluye registros de cuentas identificadas como Demo.</p><p>Registros de medicamentos propios y asignados a pacientes</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Registros</th><th>Asignados</th><th>Pacientes</th><th>Modificaciones</th></tr></thead><tbody id="tabla-medicos-dashboard"><tr><td colspan="5">Cargando actividad…</td></tr></tbody></table></div></article>
+              <article class="chart-card"><div class="chart-heading"><h2>Asignaciones por paciente</h2><p>Incluye registros de cuentas identificadas como Demo.</p><p>Cuántos registros realizó cada médico para cada paciente</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Paciente</th><th>DNI (últimos 4)</th><th>Registros</th></tr></thead><tbody id="tabla-asignaciones-dashboard"><tr><td colspan="4">Cargando asignaciones…</td></tr></tbody></table></div></article>
             </div>
           </section>
           <div class="notice observatory-callout"><strong>Observatorio oficial de disponibilidad · MINSA / SISMED</strong><p>Consulta la fuente institucional para contrastar la disponibilidad publicada por el sistema de salud.</p><a class="btn btn-soft btn-sm" href="https://appsalud.minsa.gob.pe/portal_sismed/" target="_blank" rel="noopener noreferrer">Abrir Observatorio SISMED ↗</a></div>
@@ -355,6 +355,21 @@
             <article class="content-card blog-card"><span class="eyebrow">SEGUIMIENTO</span><h2>Organiza tus tratamientos</h2><p>En «Mis medicamentos» puedes registrar datos ficticios, revisar las tomas y consultar avisos cuando un médico modifica un registro asignado.</p><button type="button" class="btn btn-soft" data-view="tratamientos">Ir a Mis medicamentos</button></article>
             <article class="content-card blog-card"><span class="eyebrow">ACCESIBILIDAD</span><h2>Adapta la interfaz a tu lectura</h2><p>Configura el tamaño del texto, el contraste, una paleta compatible con distintos tipos de daltonismo y el asistente de voz.</p><button type="button" class="btn btn-soft" data-view="perfil">Personalizar accesibilidad</button></article>
           </div>
+          <article class="content-card chat-panel" aria-labelledby="chat-title">
+            <span class="eyebrow">COMUNICACIÓN · DEMOSTRACIÓN</span><h2 id="chat-title">Conversación con el médico</h2>
+            <p>Los chats aparecen al asignar un tratamiento. Médicos, pacientes y cuidadores pueden consultar sus propias conversaciones. No ingreses información clínica real; no es un canal de urgencias.</p>
+            <div class="field"><label for="chat-busqueda">Buscar por nombre o DNI exacto en tus conversaciones</label>
+              <input id="chat-busqueda" type="search" maxlength="120" autocomplete="off"></div>
+            <button class="btn btn-soft" type="button" id="chat-actualizar">Buscar / actualizar</button>
+            <div class="chat-layout"><div><h3>Conversaciones</h3><div id="chat-contactos" class="chat-contactos"></div></div>
+            <div><h3 id="chat-persona">Selecciona una conversación</h3>
+              <div id="chat-mensajes" role="log" aria-live="polite" class="chat-mensajes"></div>
+              <form id="chat-form" hidden><div class="field"><label for="chat-texto">Mensaje</label>
+              <textarea id="chat-texto" rows="3" maxlength="1000" required></textarea></div>
+              <button type="submit" class="btn btn-primary">Enviar mensaje</button>
+              <button type="button" id="chat-recargar" class="btn btn-soft">Actualizar mensajes</button></form>
+            </div></div><p id="chat-estado" role="status" aria-live="polite"></p>
+          </article>
           <div class="notice observatory-callout"><strong>Recurso público del Ministerio de Salud</strong><p>El SISMED dispone de un Observatorio de disponibilidad para consultar información institucional. Este enlace abre el portal externo; MediCuida no descarga ni importa sus datos.</p><a class="btn btn-primary" href="https://appsalud.minsa.gob.pe/portal_sismed/" target="_blank" rel="noopener noreferrer">Acceder al Observatorio de disponibilidad ↗</a><a class="text-link" href="https://www.digemid.minsa.gob.pe/webDigemid/acceso-y-uso/" target="_blank" rel="noopener noreferrer">Portal DIGEMID · Acceso y uso</a></div>
         </div>
       </section>

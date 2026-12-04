@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 import seguimiento
 import persistencia
 import excel_export
+import chat
+import demo
 from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +32,7 @@ SESSIONS = {}
 LOCK = Lock()
 SESSION_AGE = 8 * 3600
 COOKIE = "medicuida_session"
-STATIC = {"/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/app.js": "app.js"}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/app.js": "app.js", "/estadisticas-demo": "estadisticas-demo.html", "/analytics-demo.js": "analytics-demo.js"}
 MIMES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript; charset=utf-8"}
 MED_PATH = re.compile(r"^/api/medicamentos/MED-(\d{1,9})$")
 DNI = re.compile(r"^[0-9]{8}$")
@@ -221,17 +223,19 @@ class Handler(BaseHTTPRequestHandler):
         return True
     def do_GET(self):
         path=urlsplit(self.path).path
+        if chat.dispatch(self,"GET",path,connect): return
         if seguimiento.dispatch(self,"GET",path,connect): return
         if path=="/api/sesion":
             session=self.current_session()
             return self.json_out(200,{"autenticado":bool(session),"usuario":session["usuario"] if session else None})
-        if path=="/api/dashboard/exportar-excel":
+        if path in ("/api/dashboard/exportar-excel","/api/dashboard/exportar-usuarios"):
             if not self.auth_medico(): return
             try:
                 with connect() as c:
                     report_data = excel_export.collect_report_data(c)
-                payload = excel_export.build_workbook(report_data)
-                filename = "MediCuida_Reporte_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".xlsx"
+                solo_usuarios = path.endswith("exportar-usuarios")
+                payload = excel_export.build_accounts_workbook(report_data) if solo_usuarios else excel_export.build_workbook(report_data)
+                filename = ("MediCuida_Cuentas_" if solo_usuarios else "MediCuida_Reporte_") + datetime.now().strftime("%Y%m%d_%H%M%S") + ".xlsx"
                 self.send_response(200)
                 self.headers_common()
                 self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -298,7 +302,10 @@ class Handler(BaseHTTPRequestHandler):
                     GROUP BY t.autor_dni,t.titular_dni
                     ORDER BY registros DESC, medico, paciente
                 """).fetchall()]
+                datos_demo = demo.summary(c)
+                top_registros = [dict(r) for r in c.execute("SELECT nombre, COUNT(*) AS registros FROM tratamientos GROUP BY nombre ORDER BY registros DESC,nombre LIMIT 8")]
             return self.json_out(200, {
+                "demo": datos_demo, "top_registros":top_registros,
                 "usuarios": {"total": total_usuarios, "pacientes": pacientes, "cuidadores": cuidadores, "medicos": medicos,
                              "ingresaron": usuarios_ingresaron, "accesos": ingresos_totales},
                 "visitas": visitas,
@@ -327,6 +334,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.valid_origin(): return self.json_out(403,{"error":"Origen no autorizado."})
         path=urlsplit(self.path).path
+        if chat.dispatch(self,"POST",path,connect): return
         if seguimiento.dispatch(self,"POST",path,connect): return
         if path=="/api/logout":
             try:
@@ -437,9 +445,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     # En Render, restaura primero la última copia desde el Postgres externo.
     # Si DATABASE_URL está configurada y Postgres falla, NO iniciar con datos vacíos.
-    persistencia.restore_database(DB)
+    restored = persistencia.restore_database(DB)
     init_db()
     seguimiento.create_tables(connect)
+    chat.create_tables(connect)
+    demo.create_tables(connect)
+    # Activar una vez en el servicio con copia restaurada; localmente solo por solicitud expresa.
+    if os.environ.get("MEDICUIDA_SEED_DEMO", "1" if restored else "0") == "1":
+        print("Cuentas demo nuevas:", demo.seed(connect), flush=True)
     server=ThreadingHTTPServer((HOST,PORT),Handler)
     url=f"http://127.0.0.1:{PORT}"
     print("MediCuida Grupo 1",url,flush=True)

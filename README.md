@@ -48,3 +48,19 @@ Los tests automatizados están en `tests/test_seguimiento.py` y su flujo de GitH
 - Perfil con celular de contacto editable, tamaño de texto mediano/grande/muy grande, temas de contraste y adaptación por tipo de daltonismo.
 - Asistente virtual por voz que describe cada pestaña y confirma acciones.
 - Blog de orientación y acceso al Observatorio de disponibilidad del SISMED (MINSA). Los enlaces oficiales son externos; el inventario del prototipo sigue siendo simulado.
+
+
+## Chat y 30 cuentas sintéticas (mejora en revisión)
+- En Blog, la conversación se habilita automáticamente al registrar una receta a un paciente o cuidador, también para registros históricos válidos. Cada participante puede buscar por nombre o DNI exacto dentro de sus propios vínculos. Los cuidadores no acceden al chat privado de un tercero por declarar su DNI.
+- Mensajes guardados en SQLite, con respaldo por el mecanismo PostgreSQL existente. El chat es un prototipo: no usar para datos clínicos reales ni urgencias.
+- Para una base de pruebas, configurar `MEDICUIDA_SEED_DEMO=1` al iniciar el servidor. Genera una única vez 15 pacientes, 10 cuidadores y 5 médicos sintéticos; no sobrescribe cuentas. Las contraseñas aleatorias no se publican ni exportan. Las visitas simuladas se registran por separado, sin fabricar accesos reales. Las asignaciones y tratamientos de ejemplo están identificados como Demo.
+- La exportación Excel identifica el origen de las cuentas y mantiene las credenciales fuera del archivo.
+- Google Analytics 4: pendiente de configurar una propiedad y revisar consentimiento/privacidad. No enviar DNI, nombre, correos, medicamentos, tratamientos, mensajes ni eventos clínicos a GA4. Los indicadores de tratamientos y visitas autenticadas permanecen en el dashboard propio.
+
+### Integración de Google Analytics 4
+El flujo G-SLN2PLK9JH se conecta solo a /estadisticas-demo, página pública independiente y sin datos de cuentas. El script se carga únicamente después de aceptar medición; se desactivan personalización y señales publicitarias. Mantener la medición mejorada apagada en la propiedad de GA4. Eventos: page_view y demo_click (demo_section con tres valores fijos). Los accesos, registros, visitas a secciones autenticadas, tratamientos y medicamentos permanecen en el dashboard propio; no se envían a Google. No usar el prototipo con información clínica real. Comprobar en Tiempo real de Analytics tras el despliegue; los bloqueadores pueden impedir recepción. Se requiere revisión de privacidad antes de cualquier uso fuera de la demostración académica.
+
+### Cierre de mejoras
+- Al restaurar la base persistente del servicio, se activa la generación idempotente de 30 cuentas sintéticas (puede deshabilitarse mediante MEDICUIDA_SEED_DEMO=0). No se modifican cuentas anteriores. Las cuentas sintéticas son registros de prueba para el dashboard, no cuentas de acceso distribuido: tienen claves aleatorias no recuperables. El acceso interactivo se prueba con las cuentas de prueba existentes.
+- El dashboard separa las visitas simuladas y reales del prototipo, y muestra los medicamentos más registrados en la base académica. El botón Excel de cuentas genera una descarga independiente con ID interno, nombre, rol y origen, sin credenciales.
+- Chat en Blog, búsqueda exacta por DNI sin transmitirlo en la URL, recarga automática cuando se mantiene la conversación abierta y verificación de acceso en servidor.

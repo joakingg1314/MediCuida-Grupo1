@@ -53,6 +53,19 @@ class ExcelExportTest(unittest.TestCase):
             self.assertEqual(len([n for n in archive.namelist() if n.startswith("xl/charts/chart")]), 5)
             self.assertIn("No se exportan DNI", archive.read("xl/worksheets/sheet2.xml").decode("utf-8"))
 
+    def test_accounts_workbook(self):
+        sample=self.sample_data()
+        sample["users"][0]["origen"]="Simulado"
+        with ZipFile(io.BytesIO(excel_export.build_accounts_workbook(sample))) as z:
+            self.assertIsNone(z.testzip())
+            for name in z.namelist():
+                if name.endswith(".xml") or name.endswith(".rels"):
+                    ET.fromstring(z.read(name))
+            content=z.read("xl/worksheets/sheet1.xml").decode()
+            self.assertIn("Simulado",content)
+            self.assertIn("autoFilter",content)
+            self.assertIn("mergeCells",content)
+
     def test_treatment_sheet_has_no_full_identifier_column(self):
         payload = excel_export.build_workbook(self.sample_data())
         with ZipFile(io.BytesIO(payload)) as archive:
