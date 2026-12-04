@@ -1,5 +1,7 @@
 """Datos sintéticos optativos, sin datos de personas reales ni recomendaciones médicas."""
 import hashlib
+import hmac
+import re
 import random
 import secrets
 from datetime import date,timedelta
@@ -77,3 +79,51 @@ def summary(db):
     return {"usuarios":db.execute("SELECT COUNT(*) FROM usuarios WHERE correo LIKE '%@medicuida.example' AND apellidos LIKE '% Demo %'").fetchone()[0],
             "visitas":[dict(r) for r in db.execute("""SELECT vista,COUNT(*) AS visitas,
                         COUNT(DISTINCT dni) AS usuarios FROM visitas_demo GROUP BY vista ORDER BY visitas DESC""")]}
+
+
+def access_password(key, dni):
+    # Distinta por cuenta, no se guarda en texto plano ni se registra.
+    return "Dm-" + hmac.new(key.encode(), ("MediCuida/demo-access/v1/" + dni).encode(), hashlib.sha256).hexdigest()[:24]
+
+def access_fingerprint(key):
+    return hashlib.sha256(("MediCuida/demo-key/v1/" + key).encode()).hexdigest()
+
+def seeded_accounts(db):
+    if not db.execute("SELECT 1 FROM configuracion WHERE clave='demo30_v1'").fetchone():
+        raise ValueError("No se ha creado el lote de demostración.")
+    rows = db.execute("""SELECT u.id,u.nombres,u.apellidos,u.dni,u.rol
+        FROM usuarios u WHERE u.correo=u.dni || '@medicuida.example'
+        AND EXISTS(SELECT 1 FROM visitas_demo v WHERE v.dni=u.dni AND v.rol=u.rol)
+        ORDER BY u.id""").fetchall()
+    expected = {("paciente",i) for i in range(1,16)} | {("cuidador",i) for i in range(1,11)} | {("medico",i) for i in range(1,6)}
+    found = set()
+    for row in rows:
+        m = re.fullmatch(r"(Ejemplo|Simulación|Prueba) Demo (paciente|cuidador|medico) (\d{2})", row["apellidos"])
+        if not m or m.group(2) != row["rol"]:
+            raise ValueError("El lote de demostración no coincide con el original.")
+        found.add((row["rol"],int(m.group(3))))
+    if len(rows)!=30 or found!=expected:
+        raise ValueError("El lote no contiene exactamente las 30 cuentas esperadas.")
+    return rows
+
+def configure_access(connect, key):
+    if not isinstance(key,str) or len(key)<32:
+        raise ValueError("Se requiere una clave privada de exportación de al menos 32 caracteres.")
+    marker=access_fingerprint(key)
+    with connect() as db:
+        rows=seeded_accounts(db)
+        old=db.execute("SELECT valor FROM configuracion WHERE clave='demo_access_v1'").fetchone()
+        if old and hmac.compare_digest(old["valor"],marker):
+            return 0
+        for row in rows:
+            salt=secrets.token_bytes(16)
+            digest=hashlib.pbkdf2_hmac("sha256",access_password(key,row["dni"]).encode(),salt,200000).hex()
+            db.execute("UPDATE usuarios SET salt=?,hash=? WHERE id=?",(salt.hex(),digest,row["id"]))
+        db.execute("INSERT OR REPLACE INTO configuracion(clave,valor) VALUES('demo_access_v1',?)",(marker,))
+    return 30
+
+def access_rows(db, key):
+    old=db.execute("SELECT valor FROM configuracion WHERE clave='demo_access_v1'").fetchone()
+    if not old or not hmac.compare_digest(old["valor"],access_fingerprint(key)):
+        raise ValueError("Los accesos de demostración no están configurados.")
+    return [[r["nombres"],r["apellidos"],r["rol"],r["dni"],access_password(key,r["dni"])] for r in seeded_accounts(db)]
