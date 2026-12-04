@@ -20,6 +20,10 @@ jobs:
         run: node --check app.js && node --check analytics-demo.js
       - name: Probar filtros y accesibilidad del frontend
         run: node tests/test_filtros.js
+      - name: Instalar navegador para pruebas de contraste
+        run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Comprobar contraste de los seis temas
+        run: node tests/test_contraste.js
       - name: Revisar sintaxis de backend
         run: python -m py_compile backend/server.py backend/seguimiento.py backend/persistencia.py backend/chat.py backend/demo.py backend/excel_export.py
       - name: Probar roles y registros compartidos

@@ -64,3 +64,6 @@ El flujo G-SLN2PLK9JH se conecta solo a /estadisticas-demo, página pública ind
 - Al restaurar la base persistente del servicio, se activa la generación idempotente de 30 cuentas sintéticas (puede deshabilitarse mediante MEDICUIDA_SEED_DEMO=0). No se modifican cuentas anteriores. Las cuentas sintéticas son registros de prueba para el dashboard, no cuentas de acceso distribuido: tienen claves aleatorias no recuperables. El acceso interactivo se prueba con las cuentas de prueba existentes.
 - El dashboard separa las visitas simuladas y reales del prototipo, y muestra los medicamentos más registrados en la base académica. El botón Excel de cuentas genera una descarga independiente con ID interno, nombre, rol y origen, sin credenciales.
 - Chat en Blog, búsqueda exacta por DNI sin transmitirlo en la URL, recarga automática cuando se mantiene la conversación abierta y verificación de acceso en servidor.
+
+### Corrección de accesibilidad visual
+Las tablas, tarjetas de tratamientos, horarios, estados vacíos, navegación activa, formularios, gráficos y mensajes utilizan fondos y texto coordinados para cada tema. La prueba de contraste en Chromium utiliza datos ficticios y verifica un mínimo de 4.5:1 en los componentes seleccionados de los temas de alto contraste.

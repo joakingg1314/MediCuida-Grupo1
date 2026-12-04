@@ -1652,3 +1652,95 @@ body.theme-blanco .btn-soft,body.theme-blanco .btn-outline { color:#00336b; back
 .chat-burbuja p{white-space:pre-wrap;margin:.25rem 0}
 .chat-panel textarea{width:100%;resize:vertical;font:inherit}
 @media(max-width:680px){.chat-layout{grid-template-columns:1fr}.chat-panel{padding:1rem}}
+
+/* Contraste integral: cada fondo tiene su propio color de texto.
+   Se aplica al final para corregir reglas antiguas y contenido dinámico. */
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) {
+  --panel-alt:#f0f4f8; --theme-action:#003f78; --theme-action-hover:#002b52;
+  --theme-focus:#8a4000; --theme-danger-bg:#fff0ef; --theme-danger:#8b2222;
+  --theme-control:var(--soft);
+}
+body.theme-negro { --panel-alt:#25334a; --theme-action:#174f87; --theme-action-hover:#205e98; --theme-focus:#ffd166; --theme-danger-bg:#54232c; --theme-danger:#ffe0e0; color-scheme:dark; }
+body.theme-verde { --panel-alt:#184d38; --theme-action:#076443; --theme-action-hover:#075237; --theme-focus:#ffe08a; --theme-danger-bg:#54232c; --theme-danger:#ffe0e0; color-scheme:dark; }
+body.theme-rojo { --panel-alt:#68242e; --theme-action:#902335; --theme-action-hover:#79202d; --theme-focus:#ffe08a; --theme-danger-bg:#68242e; --theme-danger:#fff0f0; color-scheme:dark; }
+body.theme-azul { --panel-alt:#1d4068; --theme-action:#174f87; --theme-action-hover:#205e98; --theme-focus:#ffe08a; --theme-danger-bg:#54232c; --theme-danger:#ffe0e0; color-scheme:dark; }
+body.theme-blanco { color-scheme:light; }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(
+  .site-header,.footer,.content-card,.chart-card,.metric-card,.feature-card,.stock-card,.filter-panel,.login-card,.tips-card,.role-field-panel,.edit-dialog,
+  .table-scroll,.data-table,.treatment-card,.empty-state,.faq-section details,.hero-visual,.donut-hole,.chat-mensajes,.chat-burbuja,.skip-link,.info-banner
+) { background:var(--surface); color:var(--ink); border-color:var(--line); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.hero,.login-center) {
+  background:var(--soft); color:var(--ink); border-color:var(--line);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(
+ .schedule-chip,.role-extra,.credentials,.medical-notice,.subtle-note,.notice,.mini-search,.hero-summary>div,.password-toggle,.auth-tab,.chat-burbuja.propia,.bar-track
+) { background:var(--panel-alt); color:var(--ink); border-color:var(--line); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .data-table th {
+  background:var(--panel-alt); color:var(--ink); border-color:var(--line);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .data-table td {
+  background:var(--surface); color:var(--ink); border-color:var(--line);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .data-table tbody tr:nth-child(even) td {
+  background:var(--panel-alt);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.treatment-footer,.separator) {
+  border-color:var(--line);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .separator { background:var(--line); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(
+ .metric-card strong,.role-extra h3,.faq-section summary,.credentials code,.credentials strong
+) { color:var(--ink); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(
+ .steps,.user-chip,.logo-button small,.stock-card .code,.bar-label,.legend-row,.chart-foot,.donut-hole small,.hero-foot,.visual-caption,.toggle-option small,.role-help,.role-hint
+) { color:var(--muted); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(a,.text-link,.eyebrow,.text-blue,.accent) {
+  color:var(--blue-dark);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(input,select,textarea) {
+  background:var(--theme-control); color:var(--ink); border-color:var(--line);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(input,textarea)::placeholder {
+  color:var(--muted); opacity:1;
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) select option {
+  background:var(--surface); color:var(--ink);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .nav-link {
+  color:var(--ink); background:transparent;
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.nav-link:hover,.nav-link.active,.auth-tab.active,.btn-primary,.btn-white) {
+  color:#fff; background:var(--theme-action); border-color:var(--ink);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.btn-primary:hover,.btn-white:hover) {
+  color:#fff; background:var(--theme-action-hover);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.btn-soft,.btn-outline,.password-toggle) {
+  color:var(--ink); background:var(--panel-alt); border-color:var(--blue-dark);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.btn-soft:hover,.btn-outline:hover) {
+  color:var(--ink); background:var(--surface);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :is(.btn-danger,.btn-danger:hover,.form-error) {
+  color:var(--theme-danger); background:var(--theme-danger-bg); border-color:var(--theme-danger);
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .status-badge { font-weight:850; border:2px solid currentColor; }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .chart-label { fill:var(--ink); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .chart-gridline { stroke:var(--line); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .chart-area { fill:var(--panel-alt); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .chart-line { stroke:var(--blue-dark); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .chart-point { fill:var(--surface); stroke:var(--blue-dark); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .bar-fill { background:var(--blue); }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) :focus-visible {
+  outline:3px solid var(--theme-focus); outline-offset:3px;
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .login-side {
+  background:var(--theme-action); color:#fff;
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .login-side :is(p,small,.eyebrow,a) {
+  color:#fff;
+}
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .brand-light .brand-icon { color:#003f78; }
+body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .pill {
+  background:var(--panel-alt); color:var(--ink); border-color:var(--line);
+}

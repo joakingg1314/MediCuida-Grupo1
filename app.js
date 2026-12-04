@@ -80,6 +80,11 @@
   function colorEstado(tipo) {
     const estado = ESTADOS[tipo];
     if (!estado) return '#64748b';
+    if (['negro','verde','rojo','azul'].includes(preferencias.contraste)) {
+      return preferencias.daltonismo !== 'ninguno'
+        ? ({disponible:'#90d5ff',critico:'#ffd580',agotado:'#f8b0e3'})[tipo]
+        : ({disponible:'#86efac',critico:'#fcd34d',agotado:'#fda4af'})[tipo];
+    }
     if (preferencias.contraste !== 'normal') return estado.colorContraste;
     if (preferencias.daltonismo !== 'ninguno') return estado.colorDaltonismo;
     return estado.color;
