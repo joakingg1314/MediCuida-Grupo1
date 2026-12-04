@@ -1744,3 +1744,12 @@ body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .brand-
 body:is(.theme-negro,.theme-verde,.theme-rojo,.theme-azul,.theme-blanco) .pill {
   background:var(--panel-alt); color:var(--ink); border-color:var(--line);
 }
+
+/* KPI navegable con foco visible y diseño coherente en todos los temas. */
+.metric-stock-link { display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:var(--ink);transition:none; }
+.metric-stock-link:hover { border-color:var(--blue-dark);outline:2px solid var(--blue-dark);outline-offset:2px; }
+.metric-stock-link:focus-visible { outline:3px solid var(--theme-focus,var(--blue-dark));outline-offset:3px; }
+.metric-detail-link { display:block;margin-top:12px;font-weight:750;font-size:.85rem;color:var(--blue-dark); }
+#titulo-resultados-stock { scroll-margin-top:110px; }
+#volver-dashboard-stock { margin-bottom:12px; }
+body.high-contrast .btn,body.high-contrast input,body.high-contrast select,body.high-contrast textarea { transition:none; }

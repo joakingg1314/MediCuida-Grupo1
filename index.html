@@ -157,7 +157,7 @@
             <div class="field grow"><label for="buscar-stock">Nombre o código</label><input id="buscar-stock" type="search" placeholder="Ej.: paracetamol o MED-001" /></div>
             <div class="field"><label for="categoria-consulta">Categoría</label><select id="categoria-consulta"><option value="">Todas las categorías</option></select></div>
             <div class="field"><label for="establecimiento-consulta">Establecimiento</label><select id="establecimiento-consulta"><option value="">Todos los establecimientos</option></select></div>
-            <div class="field"><label for="estado-consulta">Estado del stock</label><select id="estado-consulta"><option value="">Todos los estados</option><option value="disponible">Disponible (más de 10)</option><option value="critico">Stock crítico (1 a 10)</option><option value="agotado">Sin stock (0)</option></select></div>
+            <div class="field"><label for="estado-consulta">Estado del stock</label><select id="estado-consulta"><option value="">Todos los estados</option><option value="disponible">Disponible (más de 10)</option><option value="critico">Stock crítico (1 a 10)</option><option value="agotado">Sin stock (0)</option><option value="con-stock">Con stock (1 o más)</option></select></div>
             <button class="btn btn-primary align-end" type="submit">Buscar</button>
           </form>
           <div class="notice observatory-callout">
@@ -166,7 +166,7 @@
             <a class="btn btn-soft btn-sm" href="https://appsalud.minsa.gob.pe/portal_sismed/" target="_blank" rel="noopener noreferrer">Abrir Observatorio de disponibilidad ↗</a>
             <a class="text-link" href="https://www.digemid.minsa.gob.pe/webDigemid/acceso-y-uso/" target="_blank" rel="noopener noreferrer">Ver portal oficial de DIGEMID</a>
           </div>
-          <div class="result-heading"><div><h2>Resultados de la consulta</h2><p id="total-resultados" aria-live="polite">Cargando registros…</p></div><button class="btn btn-soft btn-sm" type="button" id="limpiar-consulta">Limpiar filtros</button></div>
+          <div class="result-heading"><div><button class="btn btn-soft btn-sm" id="volver-dashboard-stock" type="button" hidden>← Volver al Dashboard</button><h2 id="titulo-resultados-stock" tabindex="-1">Resultados de la consulta</h2><p id="total-resultados" aria-live="polite">Cargando registros…</p></div><button class="btn btn-soft btn-sm" type="button" id="limpiar-consulta">Limpiar filtros</button></div>
           <div id="resultados-stock" class="result-grid" aria-live="polite"></div>
           <p class="subtle-note">Los registros y las cantidades se crearon exclusivamente para mostrar el funcionamiento del prototipo. Verifica la disponibilidad real con el establecimiento de salud.</p>
         </div>
@@ -191,14 +191,14 @@
             </div>
           </section>
           <section class="dashboard-section" aria-labelledby="dashboard-stock-title">
-            <div class="section-head"><div><span class="eyebrow">INVENTARIO</span><h2 id="dashboard-stock-title">Estado de los medicamentos</h2></div><p>Los registros se separan según la cantidad de stock disponible.</p></div>
+            <div class="section-head"><div><span class="eyebrow">INVENTARIO</span><h2 id="dashboard-stock-title">Estado de los medicamentos</h2></div><p>Selecciona un indicador para consultar sus medicamentos. Se conservan los filtros del Dashboard.</p></div>
             <div class="metric-grid dashboard-stock-grid" aria-live="polite">
-              <article class="metric-card"><div class="metric-icon ic-blue">▤</div><p>Medicamentos registrados</p><strong id="metric-total">0</strong><small>Registros del filtro actual</small></article>
-              <article class="metric-card"><div class="metric-icon ic-green">✓</div><p>Disponibles</p><strong id="metric-disponibles">0</strong><small>Más de 10 unidades</small></article>
-              <article class="metric-card"><div class="metric-icon ic-orange">!</div><p>Stock crítico</p><strong id="metric-criticos">0</strong><small>De 1 a 10 unidades</small></article>
-              <article class="metric-card"><div class="metric-icon ic-red">×</div><p>Sin stock</p><strong id="metric-agotados">0</strong><small>0 unidades registradas</small></article>
-              <article class="metric-card"><div class="metric-icon ic-purple">%</div><p>Disponibilidad</p><strong id="metric-porcentaje">0%</strong><small>Con stock / total</small></article>
-              <article class="metric-card"><div class="metric-icon ic-blue">▥</div><p>Unidades en inventario</p><strong id="metric-unidades">0</strong><small>Suma del stock registrado</small></article>
+              <button type="button" class="metric-card metric-stock-link" data-stock-detail="todos" aria-label="Ver todos los registros; consultar listado"><div class="metric-icon ic-blue">▤</div><p>Medicamentos registrados</p><strong id="metric-total">0</strong><small>Registros del filtro actual</small><span class="metric-detail-link" aria-hidden="true">Ver detalle →</span></button>
+              <button type="button" class="metric-card metric-stock-link" data-stock-detail="disponible" aria-label="Ver disponibles; consultar listado"><div class="metric-icon ic-green">✓</div><p>Disponibles</p><strong id="metric-disponibles">0</strong><small>Más de 10 unidades</small><span class="metric-detail-link" aria-hidden="true">Ver detalle →</span></button>
+              <button type="button" class="metric-card metric-stock-link" data-stock-detail="critico" aria-label="Ver stock crítico; consultar listado"><div class="metric-icon ic-orange">!</div><p>Stock crítico</p><strong id="metric-criticos">0</strong><small>De 1 a 10 unidades</small><span class="metric-detail-link" aria-hidden="true">Ver detalle →</span></button>
+              <button type="button" class="metric-card metric-stock-link" data-stock-detail="agotado" aria-label="Ver sin stock; consultar listado"><div class="metric-icon ic-red">×</div><p>Sin stock</p><strong id="metric-agotados">0</strong><small>0 unidades registradas</small><span class="metric-detail-link" aria-hidden="true">Ver detalle →</span></button>
+              <button type="button" class="metric-card metric-stock-link" data-stock-detail="con-stock" aria-label="Ver medicamentos con stock; consultar listado"><div class="metric-icon ic-purple">%</div><p>Disponibilidad</p><strong id="metric-porcentaje">0%</strong><small>Con stock / total</small><span class="metric-detail-link" aria-hidden="true">Ver detalle →</span></button>
+              <button type="button" class="metric-card metric-stock-link" data-stock-detail="todos" aria-label="Ver detalle de unidades; consultar listado"><div class="metric-icon ic-blue">▥</div><p>Unidades en inventario</p><strong id="metric-unidades">0</strong><small>Suma del stock registrado</small><span class="metric-detail-link" aria-hidden="true">Ver detalle →</span></button>
             </div>
             <div class="chart-grid">
               <article class="chart-card"><div class="chart-heading"><h2>Medicamentos por categoría</h2><p>Cantidad de registros del filtro actual</p></div><div id="grafico-categorias" class="bar-chart" role="img" aria-label="Gráfico de barras de medicamentos por categoría"></div></article>

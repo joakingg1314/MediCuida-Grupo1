@@ -12,6 +12,7 @@ const css=fs.readFileSync(path.join(__dirname,'..','styles.css'),'utf8');
   const selectors=['.nav-link.active','.data-table th','.data-table tr:nth-child(1) td','.data-table tbody tr:nth-child(2) td','.treatment-card h3','.treatment-card p','.schedule-chip','.muted','.empty-state','.metric-card strong','.metric-card p','.metric-card small','.steps li','input','input::placeholder','.btn-primary','.btn-soft','.btn-danger','.chat-burbuja p','.status-badge','.chart-label'];
   for(const theme of ['normal','negro','verde','rojo','azul','blanco']){
    await page.evaluate(theme=>document.body.className=theme==='normal'?'':'high-contrast theme-'+theme,theme);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    for(const selector of selectors){
     const result=await page.evaluate(selector=>{
      const placeholder=selector.endsWith('::placeholder');

@@ -67,3 +67,6 @@ El flujo G-SLN2PLK9JH se conecta solo a /estadisticas-demo, página pública ind
 
 ### Corrección de accesibilidad visual
 Las tablas, tarjetas de tratamientos, horarios, estados vacíos, navegación activa, formularios, gráficos y mensajes utilizan fondos y texto coordinados para cada tema. La prueba de contraste en Chromium utiliza datos ficticios y verifica un mínimo de 4.5:1 en los componentes seleccionados de los temas de alto contraste.
+
+### Navegación desde indicadores de stock
+Los seis indicadores del Dashboard abren Disponibilidad con filtros de categoría y establecimiento conservados. Disponibles (>10), críticos (1–10) y agotados (0) son categorías excluyentes; el porcentaje de disponibilidad incluye todos los registros con existencias (>0). Los listados son ficticios y no determinan decisiones clínicas.
