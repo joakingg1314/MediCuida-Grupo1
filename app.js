@@ -80,6 +80,11 @@
   function colorEstado(tipo) {
     const estado = ESTADOS[tipo];
     if (!estado) return '#64748b';
+    if (['negro','verde','rojo','azul'].includes(preferencias.contraste)) {
+      return preferencias.daltonismo !== 'ninguno'
+        ? ({disponible:'#90d5ff',critico:'#ffd580',agotado:'#f8b0e3'})[tipo]
+        : ({disponible:'#86efac',critico:'#fcd34d',agotado:'#fda4af'})[tipo];
+    }
     if (preferencias.contraste !== 'normal') return estado.colorContraste;
     if (preferencias.daltonismo !== 'ninguno') return estado.colorDaltonismo;
     return estado.color;
@@ -357,6 +362,7 @@
       if (activo) button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
     });
+    if (nombre !== 'consulta') $('#volver-dashboard-stock').hidden=true;
     if (nombre === 'consulta') mostrarResultados();
     if (nombre === 'dashboard' && rolActual === 'medico') mostrarDashboard();
     if (nombre === 'inventario' && rolActual === 'medico') mostrarInventario();
@@ -389,7 +395,7 @@
     return 'disponible';
   }
   function cumpleFiltroStock(item, filtro = '') {
-    return !filtro || determinarEstado(item.stock) === filtro;
+    return !filtro || (filtro === 'con-stock' ? Number(item.stock)>0 : determinarEstado(item.stock) === filtro);
   }
   function llenarSelect(id, valores) {
     const select = $(id);
@@ -440,6 +446,8 @@
   function mostrarResultados(anunciar = false) {
     const estado = $('#estado-consulta').value;
     const datos = registrosFiltrados($('#categoria-consulta').value,$('#establecimiento-consulta').value,$('#buscar-stock').value,estado);
+    const labels={'':'Resultados de la consulta',disponible:'Medicamentos disponibles',critico:'Medicamentos con stock crítico',agotado:'Medicamentos sin stock','con-stock':'Medicamentos con stock'};
+    $('#titulo-resultados-stock').textContent=labels[estado] || labels[''];
     $('#total-resultados').textContent = datos.length + ' ' + (datos.length === 1 ? 'registro encontrado' : 'registros encontrados') + ' · datos simulados';
     const grid = $('#resultados-stock');
     grid.replaceChildren();
@@ -510,20 +518,40 @@
   });
 
   // ------------------------ INDICADORES Y GRÁFICOS ------------------------
+  function resumenStock(registros) {
+    const total = registros.length;
+    const disponibles = registros.filter(item => cumpleFiltroStock(item,'disponible')).length;
+    const criticos = registros.filter(item => cumpleFiltroStock(item,'critico')).length;
+    const agotados = registros.filter(item => cumpleFiltroStock(item,'agotado')).length;
+    const unidades = registros.reduce((sum,item)=>sum+Number(item.stock||0),0);
+    const porcentaje = total ? ((disponibles+criticos) / total * 100).toFixed(1) : '0.0';
+    return {total,disponibles,criticos,agotados,unidades,porcentaje};
+  }
+  function abrirDetalleStock(estado) {
+    if (rolActual !== 'medico' || $('#aplicacion').hidden || !['todos','disponible','critico','agotado','con-stock'].includes(estado)) return;
+    $('#categoria-consulta').value=$('#categoria-dashboard').value;
+    $('#establecimiento-consulta').value=$('#establecimiento-dashboard').value;
+    $('#buscar-stock').value='';
+    $('#estado-consulta').value=estado==='todos'?'':estado;
+    $('#volver-dashboard-stock').hidden=false;
+    mostrarVista('consulta');
+    const heading=$('#titulo-resultados-stock');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  $$('[data-stock-detail]').forEach(button=>button.addEventListener('click',()=>abrirDetalleStock(button.dataset.stockDetail)));
+  $('#volver-dashboard-stock').addEventListener('click',()=>mostrarVista('dashboard'));
   function mostrarDashboard() {
     const registros = registrosFiltrados($('#categoria-dashboard').value,$('#establecimiento-dashboard').value);
-    const total = registros.length;
-    const disponibles = registros.filter(item => item.stock > 0).length;
-    const criticos = registros.filter(item => determinarEstado(item.stock) === 'critico').length;
-    const agotados = registros.filter(item => determinarEstado(item.stock) === 'agotado').length;
-    const unidades = registros.reduce((sum,item)=>sum+Number(item.stock||0),0);
-    const porcentaje = total ? (disponibles / total * 100).toFixed(1) : '0.0';
+    const {total,disponibles,criticos,agotados,unidades,porcentaje}=resumenStock(registros);
     $('#metric-total').textContent = String(total);
     $('#metric-disponibles').textContent = String(disponibles);
     $('#metric-criticos').textContent = String(criticos);
     $('#metric-agotados').textContent = String(agotados);
     $('#metric-unidades').textContent = unidades.toLocaleString('es-PE');
     $('#metric-porcentaje').textContent = `${porcentaje}%`;
+    const detailValues=[total,disponibles,criticos,agotados,porcentaje+'%',unidades];
+    $$('[data-stock-detail]').forEach((button,i)=>button.setAttribute('aria-label',button.querySelector('p').textContent+': '+detailValues[i]+'. Ver detalle de medicamentos'));
     $('#total-dona').textContent = String(total);
     graficoCategorias(registros);
     graficoDistribucion(registros);

@@ -28,10 +28,11 @@ const records = [
 const context = {inventario:records, module:{exports:{}}};
 const snippets =
   between("  function determinarEstado(stock)", "  function llenarSelect") + "\n" +
-  between("  function registrosFiltrados(", "  function badgeEstado") +
-  "\nmodule.exports={determinarEstado,cumpleFiltroStock,registrosFiltrados};";
+  between("  function registrosFiltrados(", "  function badgeEstado") + "\n" +
+  between("  function resumenStock(", "  function abrirDetalleStock") +
+  "\nmodule.exports={determinarEstado,cumpleFiltroStock,registrosFiltrados,resumenStock};";
 vm.runInNewContext(snippets, context, {timeout:1000});
-const {determinarEstado,cumpleFiltroStock,registrosFiltrados} = context.module.exports;
+const {determinarEstado,cumpleFiltroStock,registrosFiltrados,resumenStock} = context.module.exports;
 
 assert.equal(determinarEstado(0),"agotado");
 assert.equal(determinarEstado(1),"critico");
@@ -72,3 +73,27 @@ assert.equal((html.match(/id="chat-title"/g)||[]).length,1);
 assert.ok(html.indexOf('id="chat-title"')>html.indexOf('id="vista-blog"'));
 assert.ok(html.indexOf('id="chat-title"')<html.indexOf('id="vista-perfil"'));
 assert.ok(html.includes('id="exportar-usuarios-excel"'));
+
+assert.equal(registrosFiltrados("","","","con-stock").length,3);
+const resumen=resumenStock(records);
+assert.equal(resumen.total,4);
+assert.equal(resumen.disponibles,2);
+assert.equal(resumen.criticos,1);
+assert.equal(resumen.agotados,1);
+assert.equal(resumen.porcentaje,"75.0");
+assert.equal(resumen.disponibles+resumen.criticos+resumen.agotados,resumen.total);
+assert.equal(resumenStock([]).porcentaje,"0.0");
+for(const state of ["todos","disponible","critico","agotado","con-stock"])assert.ok(html.includes('data-stock-detail="'+state+'"'));
+const fakeControls=Object.fromEntries(["#aplicacion","#categoria-consulta","#establecimiento-consulta","#buscar-stock","#estado-consulta","#categoria-dashboard","#establecimiento-dashboard","#volver-dashboard-stock","#titulo-resultados-stock"].map(id=>[id,{value:"",hidden:false,focus(){},scrollIntoView(){}}]));
+fakeControls["#categoria-dashboard"].value="Analgésicos";
+fakeControls["#establecimiento-dashboard"].value="Centro Sur";
+fakeControls["#buscar-stock"].value="búsqueda anterior";
+let destino="";
+const navContext={$:id=>fakeControls[id],rolActual:"medico",mostrarVista:n=>destino=n};
+vm.runInNewContext(between("  function abrirDetalleStock(", "  $$('[data-stock-detail]')")+"\nabrirDetalleStock('critico');",navContext);
+assert.equal(destino,"consulta");
+assert.equal(fakeControls["#categoria-consulta"].value,"Analgésicos");
+assert.equal(fakeControls["#establecimiento-consulta"].value,"Centro Sur");
+assert.equal(fakeControls["#estado-consulta"].value,"critico");
+assert.equal(fakeControls["#buscar-stock"].value,"");
+assert.equal(registrosFiltrados(fakeControls["#categoria-consulta"].value,fakeControls["#establecimiento-consulta"].value,"",fakeControls["#estado-consulta"].value).length,1);
