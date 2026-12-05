@@ -32,6 +32,9 @@ SESSIONS = {}
 LOCK = Lock()
 SESSION_AGE = 8 * 3600
 COOKIE = "medicuida_session"
+LOGIN_ATTEMPTS = {}
+LOGIN_WINDOW = 300
+LOGIN_LIMIT = 8
 STATIC = {"/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/app.js": "app.js", "/estadisticas-demo": "estadisticas-demo.html", "/analytics-demo.js": "analytics-demo.js"}
 MIMES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript; charset=utf-8"}
 MED_PATH = re.compile(r"^/api/medicamentos/MED-(\d{1,9})$")
@@ -90,6 +93,31 @@ def init_db():
         if not c.execute("SELECT 1 FROM configuracion WHERE clave='catalogo150_v2'").fetchone():
             c.executemany("INSERT OR IGNORE INTO medicamentos(codigo,nombre,categoria,establecimiento,stock) VALUES (:codigo,:nombre,:categoria,:establecimiento,:stock)",catalogo)
             c.execute("INSERT INTO configuracion(clave,valor) VALUES('catalogo150_v2','1')")
+        # Se registra actividad posterior a la instalación, no se inventan fechas históricas.
+        c.executescript("""
+            CREATE TABLE IF NOT EXISTS movimientos_stock(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                codigo INTEGER NOT NULL, nombre TEXT NOT NULL,
+                accion TEXT NOT NULL, antes INTEGER, despues INTEGER,
+                fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TRIGGER IF NOT EXISTS stock_registro_alta AFTER INSERT ON medicamentos
+            BEGIN
+                INSERT INTO movimientos_stock(codigo,nombre,accion,antes,despues)
+                VALUES(NEW.codigo,NEW.nombre,'Alta',NULL,NEW.stock);
+            END;
+            CREATE TRIGGER IF NOT EXISTS stock_registro_edicion AFTER UPDATE ON medicamentos
+            WHEN OLD.stock<>NEW.stock OR OLD.nombre<>NEW.nombre OR OLD.categoria<>NEW.categoria OR OLD.establecimiento<>NEW.establecimiento
+            BEGIN
+                INSERT INTO movimientos_stock(codigo,nombre,accion,antes,despues)
+                VALUES(NEW.codigo,NEW.nombre,'Edición',OLD.stock,NEW.stock);
+            END;
+            CREATE TRIGGER IF NOT EXISTS stock_registro_baja AFTER DELETE ON medicamentos
+            BEGIN
+                INSERT INTO movimientos_stock(codigo,nombre,accion,antes,despues)
+                VALUES(OLD.codigo,OLD.nombre,'Baja',OLD.stock,NULL);
+            END;
+        """)
 
 
 def med(row):
@@ -162,13 +190,31 @@ def validate_user(data):
         datos_rol["puesto"] = clean(data.get("puesto"), "puesto", 2, 100)
     return {**result, **datos_rol, "dni": dni, "correo": correo.strip().lower(), "telefono": telefono, "contrasena":password}
 
+def reserve_login(dni, now=None):
+    now=time.monotonic() if now is None else now
+    with LOCK:
+        for key in list(LOGIN_ATTEMPTS):
+            if LOGIN_ATTEMPTS[key][0]+LOGIN_WINDOW <= now: del LOGIN_ATTEMPTS[key]
+        start,count=LOGIN_ATTEMPTS.get(dni,(now,0))
+        if count>=LOGIN_LIMIT: return False
+        if len(LOGIN_ATTEMPTS)>=10000 and dni not in LOGIN_ATTEMPTS: return False
+        LOGIN_ATTEMPTS[dni]=(start,count+1)
+        return True
+
+def clear_login(dni):
+    with LOCK: LOGIN_ATTEMPTS.pop(dni,None)
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "MediCuidaDemo/3"
+    def log_request(self,code="-",size="-"):
+        # Excluir query strings: pueden contener DNI en rutas heredadas.
+        self.log_message("%s %s %s",self.command,urlsplit(self.path).path,code)
     def headers_common(self):
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("X-Frame-Options","DENY")
         self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("Permissions-Policy","camera=(), microphone=(), geolocation=()")
     def json_out(self, status, obj, cookie=None):
         raw = json.dumps(obj,ensure_ascii=False).encode()
         self.send_response(status); self.headers_common()
@@ -206,7 +252,11 @@ class Handler(BaseHTTPRequestHandler):
                 if session["expiry"]<time.time():
                     SESSIONS.pop(token.value,None)
                     return None
-                return session
+            with connect() as c:
+                row=c.execute("SELECT * FROM usuarios WHERE dni=?",(session["usuario"]["dni"],)).fetchone()
+            if row is None: return None
+            session["usuario"]=user(row)
+            return session
         except Exception: return None
     def auth(self):
         if self.current_session(): return True
@@ -221,8 +271,16 @@ class Handler(BaseHTTPRequestHandler):
             self.json_out(HTTPStatus.FORBIDDEN, {"error":"Solo los médicos tienen permiso para administrar el stock."})
             return False
         return True
+    def do_HEAD(self):
+        path=urlsplit(self.path).path
+        if path not in STATIC and path!="/healthz":
+            self.send_response(404);self.headers_common();self.end_headers();return
+        self.send_response(200);self.headers_common()
+        self.send_header("Content-Type",MIMES[(ROOT/STATIC[path]).suffix] if path in STATIC else "application/json")
+        self.end_headers()
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=="/healthz": return self.json_out(200,{"status":"ok"})
         if chat.dispatch(self,"GET",path,connect): return
         if seguimiento.dispatch(self,"GET",path,connect): return
         if path=="/api/sesion":
@@ -232,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.auth_medico(): return
             try:
                 with connect() as c:
-                    report_data = excel_export.collect_report_data(c)
+                    report_data = excel_export.privacy_safe_report(c)
                 solo_usuarios = path.endswith("exportar-usuarios")
                 payload = excel_export.build_accounts_workbook(report_data) if solo_usuarios else excel_export.build_workbook(report_data)
                 filename = ("MediCuida_Cuentas_" if solo_usuarios else "MediCuida_Reporte_") + datetime.now().strftime("%Y%m%d_%H%M%S") + ".xlsx"
@@ -292,6 +350,7 @@ class Handler(BaseHTTPRequestHandler):
                     SELECT t.autor_dni AS medico_dni,
                         COALESCE(MAX(t.medico_nombre),'Médico') AS medico,
                         COALESCE(MAX(TRIM(COALESCE(p.nombres,'') || ' ' || COALESCE(p.apellidos,''))),'Paciente') AS paciente,
+                        t.titular_dni AS titular_dni,
                         substr(t.titular_dni,-4) AS dni_final,
                         COUNT(*) AS registros
                     FROM tratamientos t
@@ -302,10 +361,19 @@ class Handler(BaseHTTPRequestHandler):
                     GROUP BY t.autor_dni,t.titular_dni
                     ORDER BY registros DESC, medico, paciente
                 """).fetchall()]
+                movimientos=[dict(r) for r in c.execute("SELECT codigo,nombre,accion,antes,despues,fecha FROM movimientos_stock ORDER BY id DESC LIMIT 20")]
                 datos_demo = demo.summary(c)
-                top_registros = [dict(r) for r in c.execute("SELECT nombre, COUNT(*) AS registros FROM tratamientos GROUP BY nombre ORDER BY registros DESC,nombre LIMIT 8")]
+                demo_ids={r["dni"] for r in c.execute("SELECT DISTINCT u.dni FROM usuarios u JOIN visitas_demo v ON v.dni=u.dni WHERE u.correo=u.dni || '@medicuida.example' AND u.apellidos LIKE '% Demo %'")}
+                top_registros = [dict(r) for r in c.execute("SELECT nombre, COUNT(*) AS registros FROM tratamientos WHERE nombre LIKE 'Medicamento ficticio %' AND titular_dni IN (SELECT dni FROM visitas_demo) GROUP BY nombre ORDER BY registros DESC,nombre LIMIT 8")]
+                for i,row in enumerate(actividad_medicos):
+                    if row["dni"] not in demo_ids: row["nombre"]="Médico registrado "+str(i+1)
+                    row.pop("dni",None)
+                asignaciones=[row for row in asignaciones if row["medico_dni"] in demo_ids and row["titular_dni"] in demo_ids]
+                for row in asignaciones:
+                    row.pop("medico_dni",None)
+                    row.pop("titular_dni",None)
             return self.json_out(200, {
-                "demo": datos_demo, "top_registros":top_registros,
+                "demo": datos_demo, "top_registros":top_registros,"movimientos_stock":movimientos,
                 "usuarios": {"total": total_usuarios, "pacientes": pacientes, "cuidadores": cuidadores, "medicos": medicos,
                              "ingresaron": usuarios_ingresaron, "accesos": ingresos_totales},
                 "visitas": visitas,
@@ -404,8 +472,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_out(201, {"ok":True})
         if path=="/api/register":
             try:
-                data=validate_user(self.read_data())
+                raw=self.read_data()
+                data=validate_user(raw)
             except ValueError as e: return self.json_out(400,{"error":str(e)})
+            if data["rol"]=="medico":
+                invite=os.environ.get("MEDICUIDA_MEDICO_INVITE","")
+                supplied=raw.get("invitacion")
+                if len(invite)<16 or not isinstance(supplied,str) or not hmac.compare_digest(invite.encode(),supplied.encode()):
+                    return self.json_out(403,{"error":"Para crear una cuenta médica de prueba solicita una invitación al responsable del proyecto."})
             salt=secrets.token_bytes(16)
             digest=hashlib.pbkdf2_hmac("sha256",data["contrasena"].encode(),salt,200000).hex()
             try:
@@ -423,15 +497,22 @@ class Handler(BaseHTTPRequestHandler):
             try: data=self.read_data()
             except ValueError as e: return self.json_out(400,{"error":str(e)})
             dni=data.get("dni"); pw=data.get("contrasena")
-            if not isinstance(dni,str) or not DNI.fullmatch(dni) or not isinstance(pw,str):
+            if not isinstance(dni,str) or not DNI.fullmatch(dni) or not isinstance(pw,str) or not 1<=len(pw)<=256:
                 return self.json_out(400,{"error":"Ingresa DNI y contraseña válidos."})
+            if not reserve_login(dni):
+                return self.json_out(429,{"error":"Demasiados intentos. Inténtalo después de cinco minutos."})
             with connect() as c: row=c.execute("SELECT * FROM usuarios WHERE dni=?",(dni,)).fetchone()
-            if row is None: return self.json_out(401,{"error":"DNI o contraseña incorrectos."})
-            digest=hashlib.pbkdf2_hmac("sha256",pw.encode(),bytes.fromhex(row["salt"]),200000).hex()
-            if not hmac.compare_digest(row["hash"],digest):
+            salt=bytes.fromhex(row["salt"]) if row else b"\x00"*16
+            digest=hashlib.pbkdf2_hmac("sha256",pw.encode(),salt,200000).hex()
+            if row is None or not hmac.compare_digest(row["hash"],digest):
                 return self.json_out(401,{"error":"DNI o contraseña incorrectos."})
+            clear_login(dni)
             account=user(row); token=secrets.token_urlsafe(32)
-            with LOCK: SESSIONS[token]={"expiry":time.time()+SESSION_AGE,"usuario":account}
+            with LOCK:
+                now=time.time()
+                for old in list(SESSIONS):
+                    if SESSIONS[old]["expiry"]<=now: del SESSIONS[old]
+                SESSIONS[token]={"expiry":now+SESSION_AGE,"usuario":account}
             try:
                 with connect() as c:
                     c.execute("INSERT INTO visitas_pestanas(dni,rol,vista) VALUES(?,?,?)",(account["dni"],account["rol"],"acceso"))
@@ -483,6 +564,7 @@ def main():
     # Activar una vez en el servicio con copia restaurada; localmente solo por solicitud expresa.
     if os.environ.get("MEDICUIDA_SEED_DEMO", "1" if restored else "0") == "1":
         print("Cuentas demo nuevas:", demo.seed(connect), flush=True)
+    demo.seed_permissions(connect)
     access_key=os.environ.get("MEDICUIDA_DEMO_ACCESS_KEY","")
     if access_key:
         try:

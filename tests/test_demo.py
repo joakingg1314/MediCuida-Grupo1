@@ -80,3 +80,28 @@ class DemoTest(unittest.TestCase):
                     self.assertIn(rows[0][3],content)
                     self.assertNotIn("99999999",content)
                     self.assertIn("No recuperable",content)
+
+    def test_privacy_report_and_synthetic_permissions(self):
+        import io
+        from zipfile import ZipFile
+        with tempfile.TemporaryDirectory() as folder, patch.object(server,"DB",Path(folder)/"test.sqlite3"):
+            server.init_db()
+            seguimiento.create_tables(server.connect)
+            chat.create_tables(server.connect)
+            demo.create_tables(server.connect)
+            with server.connect() as db:
+                db.execute("INSERT INTO usuarios(nombres,apellidos,dni,correo,salt,hash,rol) VALUES('DatoReservado','NoPublicar','99999999','private@example.test','00','00','paciente')")
+            self.assertEqual(demo.seed(server.connect),30)
+            demo.seed_permissions(server.connect)
+            with server.connect() as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM autorizaciones").fetchone()[0],35)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM autorizaciones WHERE titular_dni='99999999'").fetchone()[0],0)
+                db.execute("DELETE FROM autorizaciones WHERE id=(SELECT MIN(id) FROM autorizaciones)")
+                report=excel_export.privacy_safe_report(db)
+                self.assertEqual(report["kpis"]["total_users"],31)
+                self.assertEqual(len(report["assignments"]),25)
+                with ZipFile(io.BytesIO(excel_export.build_workbook(report))) as z:
+                    self.assertNotIn("DatoReservado",z.read("xl/worksheets/sheet2.xml").decode())
+            demo.seed_permissions(server.connect)
+            with server.connect() as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM autorizaciones").fetchone()[0],34)
