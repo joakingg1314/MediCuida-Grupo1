@@ -215,12 +215,6 @@
             </div>
           </section>
           <section class="dashboard-section">
-            <article class="chart-card">
-              <div class="chart-heading"><h2>Bitácora de inventario</h2><p>Últimos 20 movimientos registrados desde la habilitación de esta función. No incluye movimientos históricos simulados.</p></div>
-              <div class="table-scroll"><table class="data-table"><thead><tr><th>Fecha (UTC)</th><th>Código</th><th>Medicamento</th><th>Acción</th><th>Antes</th><th>Después</th></tr></thead><tbody id="tabla-movimientos-stock"><tr><td colspan="6">Cargando movimientos…</td></tr></tbody></table></div>
-            </article>
-          </section>
-          <section class="dashboard-section">
             <div class="dashboard-analytics-grid">
               <article class="chart-card"><div class="chart-heading"><h2>Visitas por pestaña</h2><p>Entradas registradas por sección y usuarios distintos (actividad registrada, no simulada)</p><div id="demo-resumen" role="status"></div><div id="demo-visitas"></div><div id="top-registros"></div></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Pestaña</th><th>Visitas</th><th>Usuarios</th></tr></thead><tbody id="tabla-visitas-dashboard"><tr><td colspan="3">Cargando actividad…</td></tr></tbody></table></div></article>
               <article class="chart-card"><div class="chart-heading"><h2>Actividad de los médicos</h2><p>Incluye registros de cuentas identificadas como Demo.</p><p>Registros de medicamentos propios y asignados a pacientes</p></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Médico</th><th>Registros</th><th>Asignados</th><th>Pacientes</th><th>Modificaciones</th></tr></thead><tbody id="tabla-medicos-dashboard"><tr><td colspan="5">Cargando actividad…</td></tr></tbody></table></div></article>
@@ -288,7 +282,8 @@
                 <button type="button" id="trat-consultar-dni" class="btn btn-soft btn-sm">Ver medicamentos del DNI</button>
                 <div id="trat-medico-extra" hidden>
                   <label for="trat-medico-nombre">Nombre y apellido del médico a cargo *</label>
-                  <input id="trat-medico-nombre" maxlength="120" placeholder="Ej.: María López Torres" disabled />
+                  <input id="trat-medico-nombre" readonly disabled aria-describedby="trat-medico-ayuda" />
+                  <small id="trat-medico-ayuda" class="field-help">Se completa con el nombre de tu cuenta médica.</small>
                   <label for="trat-motivo">Motivo del registro *</label>
                   <textarea id="trat-motivo" rows="3" maxlength="400" placeholder="Justificación ficticia del registro" disabled></textarea>
                   <label for="trat-indicaciones">¿Cómo se toma o administra el medicamento? *</label>
@@ -325,7 +320,7 @@
               <div class="form-row"><div class="field"><label for="edit-trat-forma">Forma</label><select id="edit-trat-forma"><option>Tableta</option><option>Cápsula</option><option>Jarabe</option><option>Gotas</option><option>Otro</option></select></div><div class="field"><label for="edit-trat-dosis">Dosis de ejemplo</label><input id="edit-trat-dosis" maxlength="120" required /></div></div>
               <div class="form-row"><div class="field"><label for="edit-trat-inicio">Inicio</label><input id="edit-trat-inicio" type="date" required /></div><div class="field"><label for="edit-trat-fin">Fin</label><input id="edit-trat-fin" type="date" required /></div></div>
               <div class="form-row"><div class="field"><label for="edit-trat-frecuencia">Tomas diarias</label><select id="edit-trat-frecuencia"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div><div class="field"><label for="edit-trat-hora">Hora inicial</label><input id="edit-trat-hora" type="time" step="60" required /></div></div>
-              <div class="field"><label for="edit-trat-medico">Nombre del médico a cargo</label><input id="edit-trat-medico" required maxlength="120" /></div>
+              <div class="field"><label for="edit-trat-medico">Nombre del médico a cargo</label><input id="edit-trat-medico" readonly aria-describedby="edit-medico-ayuda" /><small id="edit-medico-ayuda" class="field-help">Médico que realiza esta modificación, según la sesión actual.</small></div>
               <div class="field"><label for="edit-trat-motivo">Motivo del registro</label><textarea id="edit-trat-motivo" required maxlength="400" rows="2"></textarea></div>
               <div class="field"><label for="edit-trat-indicaciones">Forma de administración</label><textarea id="edit-trat-indicaciones" required maxlength="400" rows="2"></textarea></div>
               <div class="field"><label for="edit-trat-razon"><strong>Motivo de esta modificación *</strong></label><textarea id="edit-trat-razon" required minlength="6" maxlength="500" rows="3" placeholder="Explica claramente el cambio para el paciente"></textarea></div>

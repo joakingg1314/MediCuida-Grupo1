@@ -16,19 +16,19 @@ class LoginTest(unittest.TestCase):
         self.assertTrue(server.reserve_login("00000001",now=311))
 
 
-    def test_stock_movements_no_fake_history(self):
+    def test_scope_preserves_inventory_without_extra_tracking(self):
         import tempfile
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as folder, patch.object(server,"DB",Path(folder)/"test.sqlite3"):
             server.init_db()
             with server.connect() as db:
-                self.assertEqual(db.execute("SELECT COUNT(*) FROM movimientos_stock").fetchone()[0],0)
-                cur=db.execute("INSERT INTO medicamentos(nombre,categoria,establecimiento,stock) VALUES('Ejemplo','Demo','Demo',15)")
-                db.execute("UPDATE medicamentos SET stock=6 WHERE codigo=?",(cur.lastrowid,))
-                db.execute("DELETE FROM medicamentos WHERE codigo=?",(cur.lastrowid,))
-            with server.connect() as db:
-                rows=[tuple(r) for r in db.execute("SELECT accion,antes,despues FROM movimientos_stock ORDER BY id")]
-                self.assertEqual(rows,[("Alta",None,15),("Edición",15,6),("Baja",6,None)])
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM medicamentos").fetchone()[0],150)
+                self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='movimientos_stock'").fetchone())
+                db.execute("CREATE TABLE movimientos_stock(id INTEGER)")
+                db.execute("INSERT INTO movimientos_stock VALUES(1)")
+                db.execute("CREATE TRIGGER stock_registro_alta AFTER INSERT ON medicamentos BEGIN INSERT INTO movimientos_stock VALUES(2); END")
             server.init_db()
             with server.connect() as db:
-                self.assertEqual(db.execute("SELECT COUNT(*) FROM movimientos_stock").fetchone()[0],3)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM medicamentos").fetchone()[0],150)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM movimientos_stock").fetchone()[0],1)
+                self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='stock_registro_alta'").fetchone())

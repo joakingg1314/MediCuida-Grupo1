@@ -107,7 +107,7 @@ def target(user, supplied, db):
     return dni
 
 
-def validated_treatment(data, role, medico_telefono="", medico_dni=""):
+def validated_treatment(data, role, medico_telefono="", medico_dni="", *, medico_nombre=""):
     if not isinstance(data, dict):
         raise ValueError("Envía un objeto JSON.")
     info = {
@@ -136,7 +136,7 @@ def validated_treatment(data, role, medico_telefono="", medico_dni=""):
     hour = hour[:5]
     info.update(inicio=start,fin=end,frecuencia=freq,hora=hour)
     if role == "medico":
-        info["medico_nombre"] = string(data.get("medico_nombre"),"Nombre del médico",4,120)
+        info["medico_nombre"] = string(medico_nombre,"Nombre del médico de la sesión",4,181)
         info["medico_telefono"] = str(medico_telefono or "")
         info["medico_dni"] = str(medico_dni or "")
         info["motivo"] = string(data.get("motivo"),"Motivo del registro",4,400)
@@ -295,7 +295,8 @@ def dispatch(handler,method,path,connect):
 
         if method=="POST" and path=="/api/tratamientos":
             data=handler.read_data()
-            info=validated_treatment(data,user.get("rol"),user.get("telefono",""),user.get("dni",""))
+            info=validated_treatment(data,user.get("rol"),user.get("telefono",""),user.get("dni",""),
+                medico_nombre=(user.get("nombres","")+" "+user.get("apellidos","")).strip())
             with connect() as db:
                 dni=target(user,data.get("dni_paciente"),db)
                 if user.get("rol") == "medico" and dni != user["dni"]:
@@ -349,7 +350,8 @@ def dispatch(handler,method,path,connect):
             tid=int(m.group(1))
             data=handler.read_data()
             reason=string(data.get("motivo_modificacion"),"Motivo de la modificación",6,500)
-            info=validated_treatment(data,"medico",user.get("telefono",""),user.get("dni",""))
+            info=validated_treatment(data,"medico",user.get("telefono",""),user.get("dni",""),
+                medico_nombre=(user.get("nombres","")+" "+user.get("apellidos","")).strip())
             with connect() as db:
                 old=db.execute("SELECT * FROM tratamientos WHERE id=?",(tid,)).fetchone()
                 if not old: error(handler,404,"Tratamiento no encontrado.");return True

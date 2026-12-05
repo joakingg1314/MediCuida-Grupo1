@@ -82,4 +82,6 @@ El botón Excel de cuentas abre la exportación privada protegida. Incluye todas
 - Los médicos nuevos requieren MEDICUIDA_MEDICO_INVITE (secreto independiente de al menos 16 caracteres; sin configurar no se permite registrar médicos nuevos). Las cuentas existentes se mantienen.
 - Límite de intentos por DNI, actualización del rol de sesión desde la base, limpieza de sesiones caducadas, HEAD/healthz y registros de solicitud sin consultas. El Excel general omite detalles de cuentas anteriores y mantiene totales; el privado conserva su protección. El sistema no está autorizado para uso clínico.
 
-- Bitácora real de cambios de inventario: se registran altas, modificaciones y bajas posteriores a su activación mediante disparadores SQLite. El Dashboard muestra los últimos 20 movimientos. El gráfico ilustrativo anterior sigue identificado como simulado; no se reconstruyen fechas antiguas.
+
+### Alcance académico
+Se conserva el inventario, Dashboard, usuarios, tratamientos, historial, chat, accesibilidad, Analytics de demostración y Excel. No se agregan módulos empresariales ni bitácora de inventario. Las correcciones mínimas de seguridad y privacidad se mantienen para evitar accesos a datos de otras cuentas. Se conserva cualquier tabla de una versión anterior sin borrar sus registros.

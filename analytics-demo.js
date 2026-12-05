@@ -23,14 +23,21 @@
       tag=document.createElement('script');
       tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+ID;
       tag.referrerPolicy='no-referrer';
-      tag.onerror=()=>{status.textContent='No se pudo cargar Analytics. Puede estar bloqueado por el navegador.';};
-      document.head.append(tag);
+      tag.onerror=()=>{
+        if(!enabled) return;
+        enabled=false;
+        loaded=false;
+        window[disableKey]=true;
+        tag.remove();
+        status.textContent='No se pudo cargar Analytics. Puede estar bloqueado por el navegador. La medición está desactivada.';
+      };
       loaded=true;
+      document.head.append(tag);
     } else {
       gtag('consent','update',{analytics_storage:'granted'});
     }
     gtag('event','page_view',{page_location:cleanURL,page_referrer:'',page_title:'Demostración académica'});
-    status.textContent='Medición autorizada para esta visita.';
+    if(enabled) status.textContent='Medición autorizada para esta visita; la recepción de eventos se comprueba en Analytics.';
   }
   function deny(){
     enabled=false;

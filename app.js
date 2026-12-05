@@ -253,7 +253,7 @@
     try { await api('/api/logout', { method: 'POST' }); }
     catch { aviso('No se pudo contactar el servidor; reinicia la página si es necesario.'); }
     inventario = [];
-    versionTratamientos++;versionHistorial++;versionAutorizaciones++;
+    versionTratamientos++;versionHistorial++;versionAutorizaciones++;versionDashboard++;
     servidorTratamientos=[];historialActual=[];dniVistaTratamientos='';dniVistaHistorial='';
     $('#lista-tratamientos').replaceChildren();$('#tabla-historial').replaceChildren();$('#lista-autorizaciones').replaceChildren();
     $('#trat-contacto-persona').hidden=true;$('#exportar-csv').disabled=true;
@@ -565,19 +565,14 @@
     graficoEvolucion(registros);
     cargarEstadisticasDashboard();
   }
+  let versionDashboard=0;
   async function cargarEstadisticasDashboard() {
+    const version=++versionDashboard, owner=propioDNI();
     const visitasBody = $('#tabla-visitas-dashboard');
     const medicosBody = $('#tabla-medicos-dashboard');
     try {
       const data = await api('/api/dashboard/estadisticas');
-      const movimientos=$('#tabla-movimientos-stock');
-      movimientos.replaceChildren();
-      for(const item of (data.movimientos_stock||[])){
-        const row=create('tr');
-        [item.fecha,'MED-'+String(item.codigo).padStart(3,'0'),item.nombre,item.accion,item.antes??'—',item.despues??'—'].forEach(v=>row.append(create('td','',String(v))));
-        movimientos.append(row);
-      }
-      if(!movimientos.children.length){const row=create('tr'),cell=create('td','','Aún no hay movimientos registrados.');cell.colSpan=6;row.append(cell);movimientos.append(row);}
+      if(version!==versionDashboard || owner!==propioDNI() || rolActual!=='medico') return;
       const u = data.usuarios || {};
       $('#metric-usuarios-total').textContent = String(u.total || 0);
       $('#metric-usuarios-pacientes').textContent = String(u.pacientes || 0);
@@ -635,10 +630,9 @@
         cell.colSpan=4; row.append(cell); asignacionesBody.append(row);
       }
     } catch (err) {
+      if(version!==versionDashboard || owner!==propioDNI() || rolActual!=='medico') return;
       visitasBody.replaceChildren();
       medicosBody.replaceChildren();
-      const movements=$('#tabla-movimientos-stock');movements.replaceChildren();
-      const moveRow=create('tr'),moveCell=create('td','','No se pudo cargar la bitácora.');moveCell.colSpan=6;moveRow.append(moveCell);movements.append(moveRow);
       const visitRow=create('tr'); const visitCell=create('td','',mensajeError(err)); visitCell.colSpan=3; visitRow.append(visitCell); visitasBody.append(visitRow);
       const doctorRow=create('tr'); const doctorCell=create('td','', 'No se pudieron cargar las estadísticas.'); doctorCell.colSpan=5; doctorRow.append(doctorCell); medicosBody.append(doctorRow);
       const asignacionesBody=$('#tabla-asignaciones-dashboard');
@@ -945,7 +939,8 @@
       $(id).disabled = !medico;
       $(id).required = medico;
     });
-    if (medico && !$('#trat-medico-nombre').value) $('#trat-medico-nombre').value = nombreCompleto();
+    $('#trat-medico-nombre').value = medico ? nombreCompleto() : '';
+    $('#edit-trat-medico').value = medico ? nombreCompleto() : '';
     if (!supervisor) {
       $('#trat-dni-paciente').value = '';
       $('#historial-dni').value = '';
@@ -1079,7 +1074,6 @@
       frecuencia:Number(form.get('frecuencia')),
       hora:String(form.get('hora')||'').slice(0,5),
       dni_paciente:puedeSupervisar() ? tratarValor('#trat-dni-paciente') : '',
-      medico_nombre:rolActual === 'medico' ? tratarValor('#trat-medico-nombre') : '',
       motivo:rolActual === 'medico' ? tratarValor('#trat-motivo') : '',
       indicaciones:rolActual === 'medico' ? tratarValor('#trat-indicaciones') : ''
     };
@@ -1228,7 +1222,7 @@
       '#edit-trat-forma':trat.forma,'#edit-trat-dosis':trat.dosis,
       '#edit-trat-inicio':trat.inicio,'#edit-trat-fin':trat.fin,
       '#edit-trat-frecuencia':String(trat.frecuencia),
-      '#edit-trat-hora':trat.hora,'#edit-trat-medico':trat.medico_nombre || nombreCompleto(),
+      '#edit-trat-hora':trat.hora,'#edit-trat-medico':nombreCompleto(),
       '#edit-trat-motivo':trat.motivo || 'Revisión de ejemplo por profesional',
       '#edit-trat-indicaciones':trat.indicaciones || 'Instrucciones ficticias de ejemplo'
     };
@@ -1248,7 +1242,6 @@
       dosis:tratarValor('#edit-trat-dosis'),inicio:$('#edit-trat-inicio').value,
       fin:$('#edit-trat-fin').value,frecuencia:Number($('#edit-trat-frecuencia').value),
       hora:$('#edit-trat-hora').value.slice(0,5),
-      medico_nombre:tratarValor('#edit-trat-medico'),
       motivo:tratarValor('#edit-trat-motivo'),
       indicaciones:tratarValor('#edit-trat-indicaciones'),
       motivo_modificacion:tratarValor('#edit-trat-razon')
