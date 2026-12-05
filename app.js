@@ -59,7 +59,7 @@
         headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
       });
     } catch {
-      throw new Error('No hay conexión con el servidor. Abre INICIAR_WINDOWS.bat y utiliza http://127.0.0.1:8765');
+      throw new Error('No hay conexión con MediCuida. Comprueba tu conexión e intenta nuevamente.');
     }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || `Error del servidor (${response.status}).`);
@@ -152,7 +152,7 @@
       $(id).disabled = !cuidador;
       $(id).required = cuidador;
     });
-    ['#reg-ruc','#reg-puesto'].forEach(id => {
+    ['#reg-ruc','#reg-puesto','#reg-invitacion'].forEach(id => {
       $(id).disabled = !medico;
       $(id).required = medico;
     });
@@ -221,6 +221,7 @@
           dni_paciente: $('#reg-rol').value === 'cuidador' ? $('#reg-dni-paciente').value.trim() : null,
           ruc: $('#reg-rol').value === 'medico' ? $('#reg-ruc').value.trim() : null,
           puesto: $('#reg-rol').value === 'medico' ? $('#reg-puesto').value.trim() : null,
+          invitacion: $('#reg-rol').value === 'medico' ? $('#reg-invitacion').value : '',
           contrasena: $('#reg-clave').value
         })
       });
@@ -252,6 +253,11 @@
     try { await api('/api/logout', { method: 'POST' }); }
     catch { aviso('No se pudo contactar el servidor; reinicia la página si es necesario.'); }
     inventario = [];
+    versionTratamientos++;versionHistorial++;versionAutorizaciones++;
+    servidorTratamientos=[];historialActual=[];dniVistaTratamientos='';dniVistaHistorial='';
+    $('#lista-tratamientos').replaceChildren();$('#tabla-historial').replaceChildren();$('#lista-autorizaciones').replaceChildren();
+    $('#trat-contacto-persona').hidden=true;$('#exportar-csv').disabled=true;
+    $('#clave-accesos-demo').value='';$('#autorizar-dni').value='';
     limpiarChat();
     actualizarDatosUsuario(null);
     mostrarLogin();
@@ -369,6 +375,7 @@
     if (nombre === 'tratamientos') mostrarTratamientos();
     if (nombre === 'historial') mostrarHistorial();
     if (nombre === 'blog') { limpiarChat(); cargarChats(); }
+    if (nombre === 'perfil') cargarAutorizaciones();
     registrarVisita(nombre);
     anunciarVista(nombre);
     window.scrollTo({top:0, behavior:'instant'});
@@ -893,6 +900,7 @@
   // ------------------------ TRATAMIENTOS COMPARTIDOS POR CUENTAS (DEMO) ------------------------
   let usuarioActual = null;
   let servidorTratamientos = [];
+  let versionTratamientos=0,versionHistorial=0,versionAutorizaciones=0;
   let historialActual = [];
   let dniVistaTratamientos = '';
   let dniVistaHistorial = '';
@@ -985,6 +993,38 @@
     }
   });
 
+  async function cargarAutorizaciones(){
+    const version=++versionAutorizaciones,owner=propioDNI();
+    const list=$('#lista-autorizaciones');
+    list.replaceChildren(create('p','field-help','Cargando autorizaciones…'));
+    try{
+      const data=await api('/api/autorizaciones');
+      if(version!==versionAutorizaciones || owner!==propioDNI()) return;
+      list.replaceChildren();
+      (data.autorizaciones||[]).forEach(item=>{
+        const card=create('div','notice');
+        card.append(create('p','',item.nombre+' · DNI ••••'+item.dni_final+' · '+item.rol));
+        const button=create('button','btn btn-danger btn-sm','Retirar acceso');
+        button.type='button';
+        button.addEventListener('click',async()=>{
+          if(!confirm('¿Retirar el permiso de consulta y gestión de registros?'))return;
+          button.disabled=true;
+          try{await api('/api/autorizaciones',{method:'POST',body:JSON.stringify({accion:'revocar',id:item.id})});await cargarAutorizaciones();aviso('Permiso retirado.');}
+          catch(err){aviso(err.message);button.disabled=false;}
+        });
+        card.append(button);list.append(card);
+      });
+      if(!list.children.length)list.append(create('p','field-help','No hay autorizaciones activas.'));
+    }catch(err){if(version===versionAutorizaciones && owner===propioDNI())list.replaceChildren(create('p','form-error',err.message));}
+  }
+  $('#form-autorizaciones').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const field=$('#autorizar-dni'),button=event.target.querySelector('button[type="submit"]');
+    button.disabled=true;
+    try{await api('/api/autorizaciones',{method:'POST',body:JSON.stringify({accion:'autorizar',dni:field.value.trim()})});field.value='';$('#autorizaciones-feedback').textContent='Autorización guardada.';await cargarAutorizaciones();}
+    catch(err){$('#autorizaciones-feedback').textContent=err.message;}
+    finally{button.disabled=false;}
+  });
   async function cargarAvisos() {
     const caja = $('#avisos-tratamientos');
     const lista = $('#lista-avisos');
@@ -1056,12 +1096,16 @@
   });
 
   async function mostrarTratamientos(){
+    const version=++versionTratamientos, owner=propioDNI();
+    servidorTratamientos=[];
+    $('#trat-contacto-persona').hidden=true;
     const destino=$('#lista-tratamientos');
     destino.replaceChildren(create('div','empty-state','Cargando tratamientos desde el servidor…'));
     $('#trat-vista-persona').textContent='Consultando registros…';
     try{
       const target=puedeSupervisar() ? dniVistaTratamientos : '';
       const data=await api('/api/tratamientos?dni='+encodeURIComponent(target));
+      if(version!==versionTratamientos || owner!==propioDNI()) return;
       servidorTratamientos=data.tratamientos || [];
       const panelContacto = $('#trat-contacto-persona');
       const accionesContacto = $('#trat-contacto-acciones');
@@ -1214,11 +1258,14 @@
 
   // ------------------------ HISTORIAL POR DNI Y EXPORTACIÓN CSV ------------------------
   async function mostrarHistorial(){
+    const version=++versionHistorial, owner=propioDNI();
+    historialActual=[]; $('#exportar-csv').disabled=true;
     $('#historial-total').textContent='Cargando historial…';
     const tbody=$('#tabla-historial');tbody.replaceChildren();
     try {
       const dni=puedeSupervisar() ? dniVistaHistorial : '';
       const response=await api('/api/historial?dni='+encodeURIComponent(dni));
+      if(version!==versionHistorial || owner!==propioDNI()) return;
       historialActual=response.historial || [];
       $('#historial-total').textContent=historialActual.length+' registros · DNI '+response.dni;
       $('#historial-vacio').hidden=historialActual.length>0;
@@ -1233,6 +1280,7 @@
         fila.append(estado);tbody.append(fila);
       });
     }catch(err){
+      if(version!==versionHistorial || owner!==propioDNI()) return;
       historialActual=[];
       $('#historial-total').textContent=mensajeError(err);
       $('#historial-mensaje').textContent=mensajeError(err);

@@ -141,3 +141,23 @@ def combined_account_rows(db, key):
             "Simulado" if synthetic else "Cuenta existente",
             u["puesto"] or "", "Acceso de prueba" if synthetic else "Consultar al titular"])
     return rows
+
+
+def seed_permissions(connect):
+    """Solo vínculos del lote sintético original, nunca cuentas anteriores."""
+    with connect() as db:
+        if db.execute("SELECT 1 FROM configuracion WHERE clave='demo_permissions_v1'").fetchone():
+            return
+        if not db.execute("SELECT 1 FROM configuracion WHERE clave='demo30_v1'").fetchone():
+            return
+        try:
+            ids={r["dni"] for r in seeded_accounts(db)}
+        except ValueError:
+            return
+        for row in db.execute("SELECT medico_dni,titular_dni FROM conversaciones"):
+            if row["medico_dni"] in ids and row["titular_dni"] in ids:
+                db.execute("INSERT OR IGNORE INTO autorizaciones(titular_dni,autorizado_dni) VALUES(?,?)",(row["titular_dni"],row["medico_dni"]))
+        for row in db.execute("SELECT dni,dni_paciente FROM usuarios WHERE rol='cuidador'"):
+            if row["dni"] in ids and row["dni_paciente"] in ids:
+                db.execute("INSERT OR IGNORE INTO autorizaciones(titular_dni,autorizado_dni) VALUES(?,?)",(row["dni_paciente"],row["dni"]))
+        db.execute("INSERT INTO configuracion(clave,valor) VALUES('demo_permissions_v1','1')")

@@ -48,6 +48,8 @@ class SeguimientoTest(unittest.TestCase):
                 (salt.hex(),digest,"medico"))
             db.execute("INSERT INTO usuarios(id,nombres,apellidos,dni,correo,salt,hash,rol,telefono) VALUES(2,'Paciente','Demo','10000001','paciente@example.test',?,?,?,'912345678')",
                 (salt.hex(),digest,"paciente"))
+            db.execute("INSERT INTO usuarios(id,nombres,apellidos,dni,correo,salt,hash,rol) VALUES(3,'Cuidador','Demo','20000002','cuidador@example.test',?,?,'cuidador')",(salt.hex(),digest))
+            db.executemany("INSERT INTO autorizaciones(titular_dni,autorizado_dni) VALUES(?,?)",[("10000001","20000002"),("10000001","30000003")])
     def tearDown(self):
         self.temp.cleanup()
     def connect(self):
@@ -93,6 +95,20 @@ class SeguimientoTest(unittest.TestCase):
         self.assertIn("Ajustar información",notices.result["avisos"][0]["detalle"])
         unauthorized=self.call(self.paciente,"PUT",f"/api/tratamientos/{tid}",doctor_updated)
         self.assertEqual(unauthorized.status,403)
+    def test_consentimiento_explicito_y_revocacion(self):
+        with self.connect() as db: db.execute("DELETE FROM autorizaciones")
+        self.assertEqual(self.call(self.medico,"GET","/api/historial?dni=10000001").status,403)
+        self.assertEqual(self.call(self.cuidador,"POST","/api/tratamientos",self.example("10000001")).status,403)
+        self.assertEqual(self.call(self.paciente,"POST","/api/autorizaciones",{"accion":"autorizar","dni":"30000003"}).status,200)
+        self.assertEqual(self.call(self.medico,"POST","/api/tratamientos",self.example("10000001")).status,201)
+        records=self.call(self.paciente,"GET","/api/autorizaciones").result["autorizaciones"]
+        self.assertEqual(len(records),1)
+        aid=records[0]["id"]
+        self.call(self.cuidador,"POST","/api/autorizaciones",{"accion":"revocar","id":aid})
+        self.assertEqual(self.call(self.medico,"GET","/api/historial?dni=10000001").status,200)
+        self.call(self.paciente,"POST","/api/autorizaciones",{"accion":"revocar","id":aid})
+        self.assertEqual(self.call(self.medico,"GET","/api/historial?dni=10000001").status,403)
+
     def test_horas_de_navegador_con_segundos(self):
         # En algunos navegadores type=time envía HH:MM:SS en vez de HH:MM.
         for hora in ("12:00", "12:00:00", "12:00:00.000"):

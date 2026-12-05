@@ -61,6 +61,13 @@ def create_tables(connect):
             leido INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS idx_avisos_titular ON avisos(titular_dni);
+        CREATE TABLE IF NOT EXISTS autorizaciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            titular_dni TEXT NOT NULL,
+            autorizado_dni TEXT NOT NULL,
+            creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(titular_dni,autorizado_dni)
+        );
         """)
         existing = {row["name"] for row in db.execute("PRAGMA table_info(tratamientos)")}
         if "medico_telefono" not in existing:
@@ -82,21 +89,21 @@ def verify_dni(val):
     return isinstance(val, str) and DNI_RE.fullmatch(val) is not None
 
 
-def allowed(user, dni):
+def allowed(user, dni, db):
     if not verify_dni(dni):
         return False
     if user["dni"] == dni:
         return True
-    role = user.get("rol")
-    if role == "medico":
-        return True  # SOLO DEMO: no existe verificación profesional ni consentimiento externo
-    return role in ("cuidador", "ambos") and user.get("dni_paciente") == dni
+    if user.get("rol") not in ("medico","cuidador","ambos"):
+        return False
+    return db.execute("SELECT 1 FROM autorizaciones WHERE titular_dni=? AND autorizado_dni=?",
+                      (dni,user["dni"])).fetchone() is not None
 
 
-def target(user, supplied):
+def target(user, supplied, db):
     dni = user["dni"] if supplied is None or supplied == "" else str(supplied).strip()
-    if not allowed(user, dni):
-        raise PermissionError("No tienes permiso para consultar este DNI. Para Cuidador se requiere el paciente vinculado en tu perfil.")
+    if not allowed(user, dni, db):
+        raise PermissionError("El titular debe autorizarte desde Perfil y accesibilidad antes de compartir sus registros.")
     return dni
 
 
@@ -175,7 +182,7 @@ def error(handler,status,msg):
 def dispatch(handler,method,path,connect):
     """True when route is claimed, sends the response even on error."""
     if not (path.startswith("/api/tratamientos") or path.startswith("/api/historial") or
-            path.startswith("/api/avisos") or path == "/api/rol"):
+            path.startswith("/api/avisos") or path in ("/api/rol","/api/autorizaciones")):
         return False
     session = handler.current_session()
     if not session:
@@ -185,9 +192,36 @@ def dispatch(handler,method,path,connect):
     uri=urlsplit(handler.path)
     query=parse_qs(uri.query)
     try:
+        if path=="/api/autorizaciones":
+            if method=="GET":
+                with connect() as db:
+                    rows=db.execute("""SELECT a.id,u.nombres || ' ' || u.apellidos AS nombre,u.rol,
+                        substr(u.dni,-4) AS dni_final FROM autorizaciones a
+                        JOIN usuarios u ON u.dni=a.autorizado_dni WHERE a.titular_dni=? ORDER BY a.id""",(user["dni"],)).fetchall()
+                handler.json_out(200,{"autorizaciones":[dict(r) for r in rows]})
+                return True
+            if method=="POST":
+                data=handler.read_data()
+                with connect() as db:
+                    if data.get("accion")=="revocar":
+                        aid=data.get("id")
+                        if type(aid) is not int or aid<1: raise ValueError("Autorización inválida.")
+                        db.execute("DELETE FROM autorizaciones WHERE id=? AND titular_dni=?",(aid,user["dni"]))
+                    elif data.get("accion")=="autorizar":
+                        dni=data.get("dni")
+                        if not verify_dni(dni) or dni==user["dni"]: raise ValueError("Ingresa el DNI de otra cuenta de prueba.")
+                        person=db.execute("SELECT rol FROM usuarios WHERE dni=?",(dni,)).fetchone()
+                        if not person or person["rol"] not in ("medico","cuidador","ambos"):
+                            raise ValueError("No se encontró una cuenta de médico o cuidador disponible.")
+                        db.execute("INSERT OR IGNORE INTO autorizaciones(titular_dni,autorizado_dni) VALUES(?,?)",(user["dni"],dni))
+                    else: raise ValueError("Acción inválida.")
+                handler.json_out(200,{"ok":True})
+                return True
+            error(handler,405,"Método no permitido.")
+            return True
         if method == "GET" and path=="/api/tratamientos":
-            dni=target(user,query.get("dni",[""])[0])
             with connect() as db:
+                dni=target(user,query.get("dni",[""])[0],db)
                 rows=db.execute("SELECT * FROM tratamientos WHERE titular_dni=? ORDER BY id DESC",(dni,)).fetchall()
                 meds=[serialize_treatment(db,row) for row in rows]
                 try:
@@ -202,8 +236,8 @@ def dispatch(handler,method,path,connect):
             return True
 
         if method == "GET" and path=="/api/historial":
-            dni=target(user,query.get("dni",[""])[0])
             with connect() as db:
+                dni=target(user,query.get("dni",[""])[0],db)
                 rows=db.execute("""
                     SELECT tr.nombre, tm.fecha AS programada, tm.confirmada, tm.confirmada_por
                     FROM tomas tm JOIN tratamientos tr ON tr.id=tm.tratamiento_id
@@ -261,9 +295,9 @@ def dispatch(handler,method,path,connect):
 
         if method=="POST" and path=="/api/tratamientos":
             data=handler.read_data()
-            dni=target(user,data.get("dni_paciente"))
             info=validated_treatment(data,user.get("rol"),user.get("telefono",""),user.get("dni",""))
             with connect() as db:
+                dni=target(user,data.get("dni_paciente"),db)
                 if user.get("rol") == "medico" and dni != user["dni"]:
                     patient = db.execute("SELECT dni FROM usuarios WHERE dni=?", (dni,)).fetchone()
                     if not patient:
@@ -297,13 +331,14 @@ def dispatch(handler,method,path,connect):
                 if not record:
                     error(handler,404,"Tratamiento no encontrado.")
                     return True
-                if not allowed(user,record["titular_dni"]):
+                if not allowed(user,record["titular_dni"],db):
                     raise PermissionError("No tienes acceso a este tratamiento.")
-                row=db.execute("SELECT id FROM tomas WHERE tratamiento_id=? AND confirmada IS NULL ORDER BY fecha,id LIMIT 1",(tid,)).fetchone()
-                if not row:
-                    raise ValueError("Ya están confirmadas todas las tomas.")
                 now=datetime.now(timezone.utc).isoformat(timespec="seconds")
-                db.execute("UPDATE tomas SET confirmada=?,confirmada_por=? WHERE id=?",(now,user["dni"],row["id"]))
+                updated=db.execute("""UPDATE tomas SET confirmada=?,confirmada_por=?
+                    WHERE id=(SELECT id FROM tomas WHERE tratamiento_id=? AND confirmada IS NULL ORDER BY fecha,id LIMIT 1)
+                    AND confirmada IS NULL""",(now,user["dni"],tid))
+                if not updated.rowcount:
+                    raise ValueError("Ya están confirmadas todas las tomas.")
             handler.json_out(200,{"mensaje":"Toma ficticia confirmada correctamente."})
             return True
 
@@ -318,7 +353,7 @@ def dispatch(handler,method,path,connect):
             with connect() as db:
                 old=db.execute("SELECT * FROM tratamientos WHERE id=?",(tid,)).fetchone()
                 if not old: error(handler,404,"Tratamiento no encontrado.");return True
-                if not allowed(user,old["titular_dni"]):
+                if not allowed(user,old["titular_dni"],db):
                     raise PermissionError("No tienes acceso a este paciente.")
                 # Las confirmaciones anteriores permanecen en el historial; solo se regeneran tomas pendientes.
                 existing={r["fecha"] for r in db.execute("SELECT fecha FROM tomas WHERE tratamiento_id=? AND confirmada IS NOT NULL",(tid,))}
@@ -348,7 +383,7 @@ def dispatch(handler,method,path,connect):
                 old=db.execute("SELECT * FROM tratamientos WHERE id=?",(tid,)).fetchone()
                 if not old: error(handler,404,"Tratamiento no encontrado.");return True
                 # El médico no puede borrar silenciosamente registros ajenos.
-                if not allowed(user,old["titular_dni"]) or (user["dni"] != old["titular_dni"] and old["autor_dni"] != user["dni"]):
+                if not allowed(user,old["titular_dni"],db) or (user["dni"] != old["titular_dni"] and old["autor_dni"] != user["dni"]):
                     raise PermissionError("Solo el titular o quien creó el registro puede eliminarlo.")
                 db.execute("DELETE FROM tomas WHERE tratamiento_id=?",(tid,))
                 db.execute("DELETE FROM tratamientos WHERE id=?",(tid,))

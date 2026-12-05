@@ -76,3 +76,8 @@ Configurar en Render MEDICUIDA_DEMO_ACCESS_KEY con una clave aleatoria privada d
 
 ### Excel unificado de cuentas
 El botón Excel de cuentas abre la exportación privada protegida. Incluye todas las cuentas, ID, nombres, apellidos, rol, origen, puesto y estado del acceso. Solo los 30 usuarios del lote sintético verificado incluyen DNI y contraseña completos; los DNI de las cuentas anteriores se enmascaran y sus contraseñas no se recuperan ni modifican. Se conserva una descarga sin credenciales para informes.
+
+### Auditoría de calidad: seguridad y experiencia
+- Los tratamientos e historial de otro titular requieren autorización explícita desde Perfil y accesibilidad. Los permisos del lote ficticio original se inicializan una sola vez; la revocación persiste. No se presume consentimiento de cuentas anteriores. Los chats existentes tienen su autorización independiente por pertenencia a conversación.
+- Los médicos nuevos requieren MEDICUIDA_MEDICO_INVITE (secreto independiente de al menos 16 caracteres; sin configurar no se permite registrar médicos nuevos). Las cuentas existentes se mantienen.
+- Límite de intentos por DNI, actualización del rol de sesión desde la base, limpieza de sesiones caducadas, HEAD/healthz y registros de solicitud sin consultas. El Excel general omite detalles de cuentas anteriores y mantiene totales; el privado conserva su protección. El sistema no está autorizado para uso clínico.

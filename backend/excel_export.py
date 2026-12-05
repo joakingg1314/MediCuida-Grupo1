@@ -732,3 +732,24 @@ def _single_sheet_workbook(sheet):
         zf.writestr("xl/styles.xml",_styles_xml())
         zf.writestr("xl/worksheets/sheet1.xml",sheet)
     return output.getvalue()
+
+
+def privacy_safe_report(db):
+    """Reporte general sin identidad ni detalles clínicos de cuentas anteriores."""
+    data=collect_report_data(db)
+    demo_ids=set()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='visitas_demo'").fetchone():
+        demo_ids={r["dni"] for r in db.execute("SELECT DISTINCT u.dni FROM usuarios u JOIN visitas_demo v ON v.dni=u.dni WHERE u.correo=u.dni || '@medicuida.example' AND u.apellidos LIKE '% Demo %'")}
+    ids={r["id"]:r["dni"] for r in db.execute("SELECT id,dni FROM usuarios")}
+    for u in data["users"]:
+        if ids.get(u["id"]) not in demo_ids:
+            u.update(nombres="Cuenta",apellidos="reservada",puesto="",paciente_vinculado="",origen="Cuenta existente")
+        else:
+            u["paciente_vinculado"]=""
+    treatment_ids={r["id"] for r in db.execute("SELECT id,titular_dni,autor_dni FROM tratamientos") if r["titular_dni"] in demo_ids and r["autor_dni"] in demo_ids}
+    data["treatments"]=[t for t in data["treatments"] if t["id"] in treatment_ids and t["nombre"].startswith("Medicamento ficticio ")]
+    data["assignments"]=[] # Los totales permanecen; no exportar relaciones identificables.
+    for i,doctor in enumerate(data["doctor_activity"]):
+        if doctor["dni"] not in demo_ids: doctor["nombre"]="Médico registrado "+str(i+1)
+        doctor.pop("dni",None)
+    return data
