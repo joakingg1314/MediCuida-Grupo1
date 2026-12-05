@@ -531,7 +531,7 @@ def build_workbook(data):
     notes = len(stats)-4
     stats[notes][0] = ("Notas sobre la disponibilidad de datos", 4)
     stats[notes+1][0] = ("No existe fecha de alta de usuarios: no se calcula tendencia de altas.", 2)
-    stats[notes+2][0] = ("Este archivo informa el inventario actual; la bitácora posterior a su habilitación se consulta en el Dashboard.", 2)
+    stats[notes+2][0] = ("No existe historial de stock: solo se informa inventario actual.", 2)
     stats[notes+3][0] = ("Los registros de cuentas Demo son sintéticos; no equivalen a actividad clínica real.", 2)
     stats_sheet = _sheet_xml(stats, [23, 14, 3, 25, 14, 3, 25, 14, 3, 24, 14, 3, 28, 14], freeze_rows=4)
 

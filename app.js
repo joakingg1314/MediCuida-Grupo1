@@ -253,7 +253,7 @@
     try { await api('/api/logout', { method: 'POST' }); }
     catch { aviso('No se pudo contactar el servidor; reinicia la página si es necesario.'); }
     inventario = [];
-    versionTratamientos++;versionHistorial++;versionAutorizaciones++;
+    versionTratamientos++;versionHistorial++;versionAutorizaciones++;versionDashboard++;
     servidorTratamientos=[];historialActual=[];dniVistaTratamientos='';dniVistaHistorial='';
     $('#lista-tratamientos').replaceChildren();$('#tabla-historial').replaceChildren();$('#lista-autorizaciones').replaceChildren();
     $('#trat-contacto-persona').hidden=true;$('#exportar-csv').disabled=true;
@@ -565,19 +565,14 @@
     graficoEvolucion(registros);
     cargarEstadisticasDashboard();
   }
+  let versionDashboard=0;
   async function cargarEstadisticasDashboard() {
+    const version=++versionDashboard, owner=propioDNI();
     const visitasBody = $('#tabla-visitas-dashboard');
     const medicosBody = $('#tabla-medicos-dashboard');
     try {
       const data = await api('/api/dashboard/estadisticas');
-      const movimientos=$('#tabla-movimientos-stock');
-      movimientos.replaceChildren();
-      for(const item of (data.movimientos_stock||[])){
-        const row=create('tr');
-        [item.fecha,'MED-'+String(item.codigo).padStart(3,'0'),item.nombre,item.accion,item.antes??'—',item.despues??'—'].forEach(v=>row.append(create('td','',String(v))));
-        movimientos.append(row);
-      }
-      if(!movimientos.children.length){const row=create('tr'),cell=create('td','','Aún no hay movimientos registrados.');cell.colSpan=6;row.append(cell);movimientos.append(row);}
+      if(version!==versionDashboard || owner!==propioDNI() || rolActual!=='medico') return;
       const u = data.usuarios || {};
       $('#metric-usuarios-total').textContent = String(u.total || 0);
       $('#metric-usuarios-pacientes').textContent = String(u.pacientes || 0);
@@ -635,10 +630,9 @@
         cell.colSpan=4; row.append(cell); asignacionesBody.append(row);
       }
     } catch (err) {
+      if(version!==versionDashboard || owner!==propioDNI() || rolActual!=='medico') return;
       visitasBody.replaceChildren();
       medicosBody.replaceChildren();
-      const movements=$('#tabla-movimientos-stock');movements.replaceChildren();
-      const moveRow=create('tr'),moveCell=create('td','','No se pudo cargar la bitácora.');moveCell.colSpan=6;moveRow.append(moveCell);movements.append(moveRow);
       const visitRow=create('tr'); const visitCell=create('td','',mensajeError(err)); visitCell.colSpan=3; visitRow.append(visitCell); visitasBody.append(visitRow);
       const doctorRow=create('tr'); const doctorCell=create('td','', 'No se pudieron cargar las estadísticas.'); doctorCell.colSpan=5; doctorRow.append(doctorCell); medicosBody.append(doctorRow);
       const asignacionesBody=$('#tabla-asignaciones-dashboard');
