@@ -93,6 +93,31 @@ def init_db():
         if not c.execute("SELECT 1 FROM configuracion WHERE clave='catalogo150_v2'").fetchone():
             c.executemany("INSERT OR IGNORE INTO medicamentos(codigo,nombre,categoria,establecimiento,stock) VALUES (:codigo,:nombre,:categoria,:establecimiento,:stock)",catalogo)
             c.execute("INSERT INTO configuracion(clave,valor) VALUES('catalogo150_v2','1')")
+        # Se registra actividad posterior a la instalación, no se inventan fechas históricas.
+        c.executescript("""
+            CREATE TABLE IF NOT EXISTS movimientos_stock(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                codigo INTEGER NOT NULL, nombre TEXT NOT NULL,
+                accion TEXT NOT NULL, antes INTEGER, despues INTEGER,
+                fecha TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TRIGGER IF NOT EXISTS stock_registro_alta AFTER INSERT ON medicamentos
+            BEGIN
+                INSERT INTO movimientos_stock(codigo,nombre,accion,antes,despues)
+                VALUES(NEW.codigo,NEW.nombre,'Alta',NULL,NEW.stock);
+            END;
+            CREATE TRIGGER IF NOT EXISTS stock_registro_edicion AFTER UPDATE ON medicamentos
+            WHEN OLD.stock<>NEW.stock OR OLD.nombre<>NEW.nombre OR OLD.categoria<>NEW.categoria OR OLD.establecimiento<>NEW.establecimiento
+            BEGIN
+                INSERT INTO movimientos_stock(codigo,nombre,accion,antes,despues)
+                VALUES(NEW.codigo,NEW.nombre,'Edición',OLD.stock,NEW.stock);
+            END;
+            CREATE TRIGGER IF NOT EXISTS stock_registro_baja AFTER DELETE ON medicamentos
+            BEGIN
+                INSERT INTO movimientos_stock(codigo,nombre,accion,antes,despues)
+                VALUES(OLD.codigo,OLD.nombre,'Baja',OLD.stock,NULL);
+            END;
+        """)
 
 
 def med(row):
@@ -336,6 +361,7 @@ class Handler(BaseHTTPRequestHandler):
                     GROUP BY t.autor_dni,t.titular_dni
                     ORDER BY registros DESC, medico, paciente
                 """).fetchall()]
+                movimientos=[dict(r) for r in c.execute("SELECT codigo,nombre,accion,antes,despues,fecha FROM movimientos_stock ORDER BY id DESC LIMIT 20")]
                 datos_demo = demo.summary(c)
                 demo_ids={r["dni"] for r in c.execute("SELECT DISTINCT u.dni FROM usuarios u JOIN visitas_demo v ON v.dni=u.dni WHERE u.correo=u.dni || '@medicuida.example' AND u.apellidos LIKE '% Demo %'")}
                 top_registros = [dict(r) for r in c.execute("SELECT nombre, COUNT(*) AS registros FROM tratamientos WHERE nombre LIKE 'Medicamento ficticio %' AND titular_dni IN (SELECT dni FROM visitas_demo) GROUP BY nombre ORDER BY registros DESC,nombre LIMIT 8")]
@@ -347,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
                     row.pop("medico_dni",None)
                     row.pop("titular_dni",None)
             return self.json_out(200, {
-                "demo": datos_demo, "top_registros":top_registros,
+                "demo": datos_demo, "top_registros":top_registros,"movimientos_stock":movimientos,
                 "usuarios": {"total": total_usuarios, "pacientes": pacientes, "cuidadores": cuidadores, "medicos": medicos,
                              "ingresaron": usuarios_ingresaron, "accesos": ingresos_totales},
                 "visitas": visitas,

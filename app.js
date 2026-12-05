@@ -570,6 +570,14 @@
     const medicosBody = $('#tabla-medicos-dashboard');
     try {
       const data = await api('/api/dashboard/estadisticas');
+      const movimientos=$('#tabla-movimientos-stock');
+      movimientos.replaceChildren();
+      for(const item of (data.movimientos_stock||[])){
+        const row=create('tr');
+        [item.fecha,'MED-'+String(item.codigo).padStart(3,'0'),item.nombre,item.accion,item.antes??'—',item.despues??'—'].forEach(v=>row.append(create('td','',String(v))));
+        movimientos.append(row);
+      }
+      if(!movimientos.children.length){const row=create('tr'),cell=create('td','','Aún no hay movimientos registrados.');cell.colSpan=6;row.append(cell);movimientos.append(row);}
       const u = data.usuarios || {};
       $('#metric-usuarios-total').textContent = String(u.total || 0);
       $('#metric-usuarios-pacientes').textContent = String(u.pacientes || 0);
@@ -629,6 +637,8 @@
     } catch (err) {
       visitasBody.replaceChildren();
       medicosBody.replaceChildren();
+      const movements=$('#tabla-movimientos-stock');movements.replaceChildren();
+      const moveRow=create('tr'),moveCell=create('td','','No se pudo cargar la bitácora.');moveCell.colSpan=6;moveRow.append(moveCell);movements.append(moveRow);
       const visitRow=create('tr'); const visitCell=create('td','',mensajeError(err)); visitCell.colSpan=3; visitRow.append(visitCell); visitasBody.append(visitRow);
       const doctorRow=create('tr'); const doctorCell=create('td','', 'No se pudieron cargar las estadísticas.'); doctorCell.colSpan=5; doctorRow.append(doctorCell); medicosBody.append(doctorRow);
       const asignacionesBody=$('#tabla-asignaciones-dashboard');
@@ -1191,6 +1201,7 @@
       await cargarAvisos();
     }catch(err){
       destino.replaceChildren(create('div','empty-state',mensajeError(err)));
+      if(version!==versionTratamientos || owner!==propioDNI()) return;
       $('#trat-vista-persona').textContent='No se pudieron cargar los registros.';
       $('#trat-contacto-persona').hidden=true;
       $('#trat-volver-mios').hidden=false;

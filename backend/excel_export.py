@@ -495,7 +495,7 @@ def build_workbook(data):
     )
     treatments_sheet = _data_sheet(
         "Tratamientos y tomas",
-        "Registros de demostración almacenados en MediCuida. Se incluyen datos necesarios para el seguimiento; el prototipo no debe utilizarse con información clínica real.",
+        ("Detalle limitado a registros ficticios; los KPI globales incluyen todos los registros." if data.get("privacy_reduced") else "Registros de demostración almacenados en MediCuida. Se incluyen datos necesarios para el seguimiento; el prototipo no debe utilizarse con información clínica real."),
         ["ID", "Paciente", "Registrado por", "Médico", "Medicamento", "Forma", "Dosis",
          "Inicio", "Fin", "Tomas/día", "Programadas", "Confirmadas", "Pendientes",
          "Seguimiento", "Motivo", "Indicaciones", "Fechas programadas", "Confirmaciones (fecha / hora)"],
@@ -531,7 +531,7 @@ def build_workbook(data):
     notes = len(stats)-4
     stats[notes][0] = ("Notas sobre la disponibilidad de datos", 4)
     stats[notes+1][0] = ("No existe fecha de alta de usuarios: no se calcula tendencia de altas.", 2)
-    stats[notes+2][0] = ("No existe historial de stock: solo se informa inventario actual.", 2)
+    stats[notes+2][0] = ("Este archivo informa el inventario actual; la bitácora posterior a su habilitación se consulta en el Dashboard.", 2)
     stats[notes+3][0] = ("Los registros de cuentas Demo son sintéticos; no equivalen a actividad clínica real.", 2)
     stats_sheet = _sheet_xml(stats, [23, 14, 3, 25, 14, 3, 25, 14, 3, 24, 14, 3, 28, 14], freeze_rows=4)
 
@@ -541,8 +541,8 @@ def build_workbook(data):
     card_specs = [
         (4, 1, "Usuarios registrados", {"__formula__": f"COUNTA(Usuarios!A5:A{max(5,4+len(users))})", "value": kpi["total_users"], "style": 6}),
         (4, 4, "Medicamentos", {"__formula__": f"COUNTA(Medicamentos!A5:A{max(5,4+len(medicines))})", "value": kpi["total_medicines"], "style": 6}),
-        (4, 7, "Tratamientos", {"__formula__": f"COUNTA('Tratamientos y tomas'!A5:A{max(5,4+len(treatments))})", "value": kpi["total_treatments"], "style": 6}),
-        (4, 10, "Tomas confirmadas", {"__formula__": f"SUM('Tratamientos y tomas'!L5:L{max(5,4+len(treatments))})", "value": kpi["confirmed_takes"], "style": 6}),
+        (4, 7, "Tratamientos", kpi["total_treatments"]),
+        (4, 10, "Tomas confirmadas", kpi["confirmed_takes"]),
         (4, 13, "Visitas a pestañas", kpi["page_visits"]),
         (7, 1, "Pacientes (incluye rol combinado)", kpi["patients"]),
         (7, 4, "Cuidadores (incluye rol combinado)", kpi["caregivers"]),
@@ -748,7 +748,17 @@ def privacy_safe_report(db):
             u["paciente_vinculado"]=""
     treatment_ids={r["id"] for r in db.execute("SELECT id,titular_dni,autor_dni FROM tratamientos") if r["titular_dni"] in demo_ids and r["autor_dni"] in demo_ids}
     data["treatments"]=[t for t in data["treatments"] if t["id"] in treatment_ids and t["nombre"].startswith("Medicamento ficticio ")]
-    data["assignments"]=[] # Los totales permanecen; no exportar relaciones identificables.
+    data["assignments"]=[]
+    # Conservar relaciones del lote ficticio en el informe, no las de otras cuentas.
+    for row in db.execute("""SELECT t.autor_dni,t.titular_dni,
+        m.nombres || ' ' || m.apellidos AS medico,
+        p.nombres || ' ' || p.apellidos AS paciente,
+        COUNT(*) AS registros,COUNT(DISTINCT t.nombre) AS medicamentos
+        FROM tratamientos t JOIN usuarios m ON m.dni=t.autor_dni JOIN usuarios p ON p.dni=t.titular_dni
+        WHERE t.autor_dni<>t.titular_dni AND t.medico_nombre<>'' GROUP BY t.autor_dni,t.titular_dni"""):
+        if row["autor_dni"] in demo_ids and row["titular_dni"] in demo_ids:
+            data["assignments"].append({k:row[k] for k in ("medico","paciente","registros","medicamentos")})
+    data["privacy_reduced"]=True
     for i,doctor in enumerate(data["doctor_activity"]):
         if doctor["dni"] not in demo_ids: doctor["nombre"]="Médico registrado "+str(i+1)
         doctor.pop("dni",None)
