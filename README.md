@@ -73,3 +73,6 @@ Los seis indicadores del Dashboard abren Disponibilidad con filtros de categorí
 
 ### Acceso privado a las 30 cuentas ficticias
 Configurar en Render MEDICUIDA_DEMO_ACCESS_KEY con una clave aleatoria privada de al menos 32 caracteres. Al iniciar, únicamente el lote sintético exacto se habilita con contraseñas individuales derivadas de esa clave y almacenadas como hashes. Reiniciar con la misma clave no modifica las contraseñas. El propietario inicia sesión como médico, abre Dashboard > Accesos privados de las 30 cuentas de demostración, introduce la clave de exportación y descarga el Excel. No publicar la clave ni el archivo. El Excel general sigue sin contraseñas. Cambiar la clave de entorno rota únicamente las credenciales demo. No utilizar con información clínica real.
+
+### Excel unificado de cuentas
+El botón Excel de cuentas abre la exportación privada protegida. Incluye todas las cuentas, ID, nombres, apellidos, rol, origen, puesto y estado del acceso. Solo los 30 usuarios del lote sintético verificado incluyen DNI y contraseña completos; los DNI de las cuentas anteriores se enmascaran y sus contraseñas no se recuperan ni modifican. Se conserva una descarga sin credenciales para informes.

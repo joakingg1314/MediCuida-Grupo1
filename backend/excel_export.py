@@ -702,6 +702,16 @@ def build_demo_access_workbook(records):
         [[r[0],r[1],_role(r[2]),r[3],r[4]] for r in records],[20,38,18,20,35])
     return _single_sheet_workbook(sheet)
 
+def build_combined_accounts_workbook(records):
+    """Registro privado de cuentas; no expone credenciales de usuarios existentes."""
+    values = [[r[0],r[1],r[2],r[3],_role(r[4]),r[5],r[6],r[7],r[8]] for r in records]
+    demo_count = sum(r[6]=="Simulado" for r in records)
+    sheet = _data_sheet("Registro de cuentas y accesos | MediCuida",
+        f"Total: {len(records)}. Accesos ficticios: {demo_count}. DNI de cuentas anteriores enmascarado; sus contraseñas no son recuperables. Archivo privado, no publicar.",
+        ["ID interno","Nombres","Apellidos","DNI","Rol","Contraseña de prueba","Origen","Puesto","Estado del acceso"],
+        values,[14,24,40,20,26,36,22,28,27])
+    return _single_sheet_workbook(sheet)
+
 def _single_sheet_workbook(sheet):
     xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     rel = 'http://schemas.openxmlformats.org/package/2006/relationships'

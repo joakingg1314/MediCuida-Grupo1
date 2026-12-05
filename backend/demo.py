@@ -127,3 +127,17 @@ def access_rows(db, key):
     if not old or not hmac.compare_digest(old["valor"],access_fingerprint(key)):
         raise ValueError("Los accesos de demostración no están configurados.")
     return [[r["nombres"],r["apellidos"],r["rol"],r["dni"],access_password(key,r["dni"])] for r in seeded_accounts(db)]
+
+
+def combined_account_rows(db, key):
+    """Inventario de todas las cuentas; accesos solo del lote sintético verificado."""
+    accesses = {r[3]: r[4] for r in access_rows(db,key)}
+    rows = []
+    for u in db.execute("SELECT id,nombres,apellidos,dni,rol,puesto FROM usuarios ORDER BY id"):
+        dni = u["dni"]
+        synthetic = dni in accesses
+        rows.append([u["id"],u["nombres"],u["apellidos"],dni if synthetic else "••••"+dni[-4:],
+            u["rol"],accesses[dni] if synthetic else "No recuperable",
+            "Simulado" if synthetic else "Cuenta existente",
+            u["puesto"] or "", "Acceso de prueba" if synthetic else "Consultar al titular"])
+    return rows
