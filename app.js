@@ -939,7 +939,8 @@
       $(id).disabled = !medico;
       $(id).required = medico;
     });
-    if (medico && !$('#trat-medico-nombre').value) $('#trat-medico-nombre').value = nombreCompleto();
+    $('#trat-medico-nombre').value = medico ? nombreCompleto() : '';
+    $('#edit-trat-medico').value = medico ? nombreCompleto() : '';
     if (!supervisor) {
       $('#trat-dni-paciente').value = '';
       $('#historial-dni').value = '';
@@ -1073,7 +1074,6 @@
       frecuencia:Number(form.get('frecuencia')),
       hora:String(form.get('hora')||'').slice(0,5),
       dni_paciente:puedeSupervisar() ? tratarValor('#trat-dni-paciente') : '',
-      medico_nombre:rolActual === 'medico' ? tratarValor('#trat-medico-nombre') : '',
       motivo:rolActual === 'medico' ? tratarValor('#trat-motivo') : '',
       indicaciones:rolActual === 'medico' ? tratarValor('#trat-indicaciones') : ''
     };
@@ -1222,7 +1222,7 @@
       '#edit-trat-forma':trat.forma,'#edit-trat-dosis':trat.dosis,
       '#edit-trat-inicio':trat.inicio,'#edit-trat-fin':trat.fin,
       '#edit-trat-frecuencia':String(trat.frecuencia),
-      '#edit-trat-hora':trat.hora,'#edit-trat-medico':trat.medico_nombre || nombreCompleto(),
+      '#edit-trat-hora':trat.hora,'#edit-trat-medico':nombreCompleto(),
       '#edit-trat-motivo':trat.motivo || 'Revisión de ejemplo por profesional',
       '#edit-trat-indicaciones':trat.indicaciones || 'Instrucciones ficticias de ejemplo'
     };
@@ -1242,7 +1242,6 @@
       dosis:tratarValor('#edit-trat-dosis'),inicio:$('#edit-trat-inicio').value,
       fin:$('#edit-trat-fin').value,frecuencia:Number($('#edit-trat-frecuencia').value),
       hora:$('#edit-trat-hora').value.slice(0,5),
-      medico_nombre:tratarValor('#edit-trat-medico'),
       motivo:tratarValor('#edit-trat-motivo'),
       indicaciones:tratarValor('#edit-trat-indicaciones'),
       motivo_modificacion:tratarValor('#edit-trat-razon')

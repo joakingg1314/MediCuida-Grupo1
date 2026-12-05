@@ -138,6 +138,32 @@ class SeguimientoTest(unittest.TestCase):
         self.assertEqual(len(alerts.result["avisos"]), 1)
         self.assertIn("registró el medicamento", alerts.result["avisos"][0]["detalle"])
 
+    def test_medico_nombre_se_obtiene_de_la_sesion(self):
+        first={**self.medico,"nombres":"María","apellidos":"Ejemplo"}
+        data=self.example("10000001")
+        data["medico_nombre"]="Nombre enviado que no corresponde"
+        created=self.call(first,"POST","/api/tratamientos",data)
+        self.assertEqual(created.status,201,created.result)
+        self.assertEqual(created.result["tratamiento"]["medico_nombre"],"María Ejemplo")
+        self.assertEqual(created.result["tratamiento"]["medico_dni"],first["dni"])
+        with self.connect() as db:
+            db.execute("INSERT INTO usuarios(id,nombres,apellidos,dni,rol) VALUES(4,'Luis','Prueba','40000004','medico')")
+            db.execute("INSERT INTO autorizaciones(titular_dni,autorizado_dni) VALUES('10000001','40000004')")
+        second={**self.user("40000004","medico"),"nombres":"Luis","apellidos":"Prueba"}
+        data.pop("medico_nombre")
+        new=self.call(second,"POST","/api/tratamientos",data)
+        self.assertEqual(new.status,201,new.result)
+        self.assertEqual(new.result["tratamiento"]["medico_nombre"],"Luis Prueba")
+        data["medico_nombre"]="María Ejemplo"
+        data["motivo_modificacion"]="Corrección ficticia de registro"
+        edited=self.call(second,"PUT","/api/tratamientos/"+str(created.result["tratamiento"]["id"]),data)
+        self.assertEqual(edited.status,200,edited.result)
+        self.assertEqual(edited.result["tratamiento"]["medico_nombre"],"Luis Prueba")
+        self.assertEqual(edited.result["tratamiento"]["medico_dni"],second["dni"])
+        self.assertEqual(edited.result["tratamiento"]["autor_dni"],first["dni"])
+        notices=self.call(self.paciente,"GET","/api/avisos").result["avisos"]
+        self.assertTrue(any(n["medico_nombre"]=="Luis Prueba" for n in notices))
+
     def test_medico_modifica_hora_con_segundos(self):
         original = self.call(self.medico, "POST", "/api/tratamientos", self.example())
         self.assertEqual(original.status, 201)
