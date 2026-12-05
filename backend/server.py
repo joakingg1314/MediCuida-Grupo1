@@ -336,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if chat.dispatch(self,"POST",path,connect): return
         if seguimiento.dispatch(self,"POST",path,connect): return
-        if path=="/api/dashboard/exportar-accesos-demo":
+        if path in ("/api/dashboard/exportar-accesos-demo","/api/dashboard/exportar-cuentas-privado"):
             if not self.auth_medico(): return
             try:
                 data=self.read_data()
@@ -349,13 +349,15 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(supplied,str) or not hmac.compare_digest(key.encode(),supplied.encode()):
                 return self.json_out(403,{"error":"Clave de exportación incorrecta."})
             try:
+                combined=path.endswith("exportar-cuentas-privado")
                 with connect() as c:
-                    rows=demo.access_rows(c,key)
-                payload=excel_export.build_demo_access_workbook(rows)
+                    rows=demo.combined_account_rows(c,key) if combined else demo.access_rows(c,key)
+                payload=excel_export.build_combined_accounts_workbook(rows) if combined else excel_export.build_demo_access_workbook(rows)
                 self.send_response(200)
                 self.headers_common()
                 self.send_header("Content-Type","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                self.send_header("Content-Disposition",'attachment; filename="MediCuida_Accesos_Demo.xlsx"')
+                filename="MediCuida_Cuentas_Privado.xlsx" if combined else "MediCuida_Accesos_Demo.xlsx"
+                self.send_header("Content-Disposition",f'attachment; filename="{filename}"')
                 self.send_header("Content-Length",str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)

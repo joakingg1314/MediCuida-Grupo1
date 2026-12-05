@@ -65,3 +65,18 @@ class DemoTest(unittest.TestCase):
                 public=excel_export.build_accounts_workbook(excel_export.collect_report_data(db))
                 with ZipFile(io.BytesIO(public)) as z:
                     self.assertNotIn(rows[0][4],z.read("xl/worksheets/sheet1.xml").decode())
+                combined=demo.combined_account_rows(db,key)
+                self.assertEqual(len(combined),31)
+                existing=[r for r in combined if r[6]=="Cuenta existente"]
+                self.assertEqual(len(existing),1)
+                self.assertEqual(existing[0][3],"••••9999")
+                self.assertEqual(existing[0][5],"No recuperable")
+                self.assertEqual(len([r for r in combined if r[6]=="Simulado"]),30)
+                with ZipFile(io.BytesIO(excel_export.build_combined_accounts_workbook(combined))) as z:
+                    self.assertIsNone(z.testzip())
+                    content=z.read("xl/worksheets/sheet1.xml").decode()
+                    ET.fromstring(content)
+                    self.assertIn(rows[0][4],content)
+                    self.assertIn(rows[0][3],content)
+                    self.assertNotIn("99999999",content)
+                    self.assertIn("No recuperable",content)

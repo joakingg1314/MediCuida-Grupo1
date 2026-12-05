@@ -742,13 +742,17 @@
     }
   }
   $('#exportar-dashboard-excel').addEventListener('click',()=>descargarExcel($('#exportar-dashboard-excel'),'/api/dashboard/exportar-excel'));
-  $('#exportar-usuarios-excel').addEventListener('click',()=>descargarExcel($('#exportar-usuarios-excel'),'/api/dashboard/exportar-usuarios'));
+  $('#exportar-usuarios-excel').addEventListener('click',()=>{
+    $('#panel-accesos-demo').open=true;
+    $('#clave-accesos-demo').focus();
+  });
+  $('#exportar-cuentas-sin-accesos').addEventListener('click',()=>descargarExcel($('#exportar-cuentas-sin-accesos'),'/api/dashboard/exportar-usuarios'));
 
   $('#form-accesos-demo').addEventListener('submit',event=>{
     event.preventDefault();
     const input=$('#clave-accesos-demo'), clave=input.value;
     input.value='';
-    descargarExcel($('#exportar-accesos-demo'),'/api/dashboard/exportar-accesos-demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave})});
+    descargarExcel($('#exportar-accesos-demo'),'/api/dashboard/exportar-cuentas-privado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave})});
   });
 
   // ------------------------ CRUD DE INVENTARIO · API con respaldo PostgreSQL ------------------------
